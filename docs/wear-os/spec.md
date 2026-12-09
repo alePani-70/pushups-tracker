@@ -742,10 +742,10 @@ Objetivos (medidos en F7, `adb shell dumpsys batterystats`):
 | ID | Pregunta | Recomendación |
 |---|---|---|
 | **D1** | ¿Qué reloj (marca/modelo) y qué versión de Wear OS? ¿Forma redonda? | **Resuelto (2026-12-09):** Galaxy Watch 6/7, Wear OS 6.0, redondo. `minSdk 30` sobra; el bisel físico sólo existe en el 6 Classic, así que el ajuste fino necesita `+`/`−` en pantalla como fallback. |
-| **D2** | ¿Aceptás que reloj y teléfono compartan `applicationId` y **la debug key actual** (`98:77…`)? ¿O migramos ya a un keystore de release (implica reinstalar el teléfono y perder la DB local salvo export)? | Seguir con la debug key + backup ahora; migrar sólo si se publica en algún lado. Explicado a Ale: es lo que permite que las dos apps se reconozcan. |
+| **D2** | ¿Aceptás que reloj y teléfono compartan `applicationId` y **la debug key actual** (`98:77…`)? ¿O migramos ya a un keystore de release (implica reinstalar el teléfono y perder la DB local salvo export)? | **Resuelto (2026-12-09):** sí, seguir con la debug key actual + backup; no migrar a release key por ahora. |
 | **D3** | ¿Ok la migración Drift v5 (`workouts.client_uuid` + `workouts.source`) para idempotencia? | Sí (atómica con el insert). |
 | **D4** | Método de conteo por defecto: ¿"Confirmar objetivo + corona" o "Contador en vivo con tap"? | **Resuelto (2026-12-09):** ambos modos. Tap/contador en vivo como primario (default en flexiones) y confirmar objetivo como alternativa (default en dominadas); intercambiables en ajustes. |
-| **D5** | ¿Auto-conteo por sensores vale un spike de 2–3 días en F0, o se posterga entero? | Hacer sólo la captura de datos en F0 (1 día) y decidir con números. |
+| **D5** | ¿Auto-conteo por sensores vale un spike de 2–3 días en F0, o se posterga entero? | **Resuelto (2026-12-09):** sí, hacer la captura de datos en F0 (1 día) y decidir con números; el auto-conteo en producto sigue siendo v2. |
 | **D6** | Saltear descanso: ¿misma regla que el teléfono (sólo tras el descanso base) o libre en el reloj? | Misma regla (paridad). |
 | **D7** | SKIP de un set con taps registrados: ¿conservar los taps o limpiarlos? | Confirmar y conservar (lo que hace el reducer). |
 | **D8** | Resultado `recorded_only`: ¿alcanza con el banner o querés un "apply anyway"? | Banner en v1; "apply anyway" en v1.1 si molesta. |

@@ -358,8 +358,8 @@ Regla: un test que maneje **el camino real** (empezar sesión → completar paso
 
 ## Checklist de arranque (antes de F0)
 
-- [ ] Ale confirma D2 (firma: seguir con debug key + backup) y D5 (sensores: ¿spike de 1 día o postergar a v2?).
-- [ ] D1, D4, D10 y D12 resueltos (Galaxy Watch 6/7 Wear OS 6.0; tap + confirmar; UI en inglés; `wear/` en la raíz).
+- [x] Ale confirma D2 (debug key actual + backup) y D5 (captura de sensores en F0, 1 día).
+- [x] D1, D4, D10 y D12 resueltos (Galaxy Watch 6/7 Wear OS 6.0; tap + confirmar; UI en inglés; `wear/` en la raíz).
 - [ ] D3, D6–D9, D11, D13–D15: adoptar las recomendaciones salvo objeción.
-- [ ] Backup del debug keystore hecho.
+- [ ] Backup **off-machine** del debug keystore (copia local hecha el 2026-12-09 en `~/konatus-key-backup/`).
 - [ ] Árbol del teléfono limpio (`git status --short` vacío) y suite verde como baseline.
