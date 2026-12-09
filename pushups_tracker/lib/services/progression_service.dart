@@ -130,7 +130,25 @@ class ProgressionService {
     await _schedule.rebuildSchedule(from: RescheduleEngine.startOfTomorrow(), planId: state.planId);
   }
 
-  // ------------------------------------------------------------ tests
+  /// Bring the most recently completed workout of the active plan back as the
+  /// next slot (Home → Next Up → "Repeat last workout"). Unlike [repeatWorkout]
+  /// this looks the workout up from history, so it works from the next day too.
+  /// Returns the repeated workout, or null when there is none.
+  Future<Workout?> repeatLastWorkout() async {
+    final state = await _activeState();
+    final workout = await _db.getLastCompletedWorkout(planId: state.planId);
+    if (workout == null) return null;
+
+    await _writePosition(
+      state,
+      week: Value(workout.week),
+      day: Value(workout.day),
+      pendingTest: const Value(null),
+      completedAt: const Value(null),
+    );
+    await _schedule.rebuildSchedule(from: RescheduleEngine.startOfTomorrow(), planId: state.planId);
+    return workout;
+  }
 
   /// Which exhaustion test is due for this plan (`ET1`..`ET3`), or null when
   /// none is due. Deliberately strict (spec §7): a test can only be taken

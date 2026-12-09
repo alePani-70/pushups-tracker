@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../data/database.dart';
 import '../../data/plan.dart';
 import '../../domain/models/plan_day.dart';
+import '../../services/progression_service.dart';
 import '../../services/reschedule_engine.dart';
 import '../../services/session_store.dart';
 import '../../services/update_service.dart';
@@ -21,6 +22,7 @@ class DashboardScreen extends StatefulWidget {
   final Plan plan;
   final RescheduleEngine rescheduleEngine;
   final SessionStore sessionStore;
+  final ProgressionService progression;
 
   /// Ticks when the shell wants this tab to reload.
   final Listenable? refresh;
@@ -33,6 +35,7 @@ class DashboardScreen extends StatefulWidget {
     required this.plan,
     required this.rescheduleEngine,
     required this.sessionStore,
+    required this.progression,
     this.refresh,
     this.onOpenSettings,
     this.updateService,
@@ -52,6 +55,8 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
   int _bestSet = 0;
   RunTotals _runTotals = RunTotals.empty;
   Map<String, dynamic>? _interrupted; // SessionStore snapshot
+  Workout? _lastCompleted;
+  bool _hasIncomplete = false;
   int? _resumeDone;
   int? _resumeTotal;
   bool _loading = true;
@@ -103,6 +108,8 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
     final pending = await widget.db.getPendingSlots(limit: 6);
     // Stats belong to the active plan only (never mixed across plans).
     final planId = widget.plan.id;
+    final lastCompleted = await widget.db.getLastCompletedWorkout(planId: planId);
+    final incomplete = await widget.db.getIncompleteWorkouts(planId: planId);
     final total = await widget.db.getTotalPushups(planId: planId);
     final planCompleted = await widget.db.getCompletedWorkoutCount(planId: planId);
     final completed = planCompleted;
@@ -129,6 +136,8 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
       _bestSet = best;
       _runTotals = runTotals;
       _interrupted = snapshot;
+      _lastCompleted = lastCompleted;
+      _hasIncomplete = incomplete.isNotEmpty;
       _resumeDone = resumeDone;
       _resumeTotal = resumeTotal;
       _loading = false;
@@ -447,6 +456,9 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
     final isTest = slot.kind != 'workout';
     final overdue = slot.dueAt.isBefore(_now);
     final plan = _planFor(slot);
+    final last = _lastCompleted;
+    final sameDayAsLast = slot.kind == 'workout' && last != null && slot.week == last.week && slot.day == last.day;
+    final repeatTarget = (last != null && !_hasIncomplete && !sameDayAsLast) ? last : null;
 
     final nextUpBody = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -502,10 +514,9 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                 ),
                 if (plan != null) ...[
                   const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.list_alt, size: 18),
-                    label: const Text('DETAILS'),
+                  OutlinedButton(
                     onPressed: () => _openPreview(slot, canStart: true),
+                    child: const Text('DETAILS'),
                   ),
                 ],
                 const SizedBox(width: 4),
@@ -513,6 +524,21 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                   onPressed: () => _skipSlot(slot),
                   child: const Text('SKIP'),
                 ),
+                if (repeatTarget != null || isResume)
+                  PopupMenuButton<String>(
+                    key: const ValueKey('next-up-menu'),
+                    tooltip: 'More actions',
+                    onSelected: (value) => _onNextUpMenu(value, slot, repeatTarget),
+                    itemBuilder: (_) => [
+                      if (repeatTarget != null)
+                        PopupMenuItem(
+                          value: 'repeat_last',
+                          child: Text('Repeat last workout (W${repeatTarget.week} · D${repeatTarget.day + 1})'),
+                        ),
+                      if (isResume)
+                        const PopupMenuItem(value: 'start_over', child: Text('Start this workout over')),
+                    ],
+                  ),
               ],
             ),
           ],
@@ -577,6 +603,36 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
   }
 
   // ------------------------------------------------------------ actions
+
+  /// ⋮ actions on the Next Up card: repeat the last completed workout, or
+  /// restart an interrupted one from scratch (both reschedule; START stays the
+  /// primary action, so nothing begins without a second tap).
+  Future<void> _onNextUpMenu(String value, ScheduledSlot slot, Workout? repeatTarget) async {
+    final messenger = ScaffoldMessenger.of(context);
+    switch (value) {
+      case 'repeat_last':
+        if (repeatTarget == null) return;
+        await widget.progression.repeatLastWorkout();
+        await _loadData();
+        if (!mounted) return;
+        messenger.showSnackBar(SnackBar(
+          content: Text('Week ${repeatTarget.week} · Day ${repeatTarget.day + 1} '
+              'will repeat at your next workout slot.'),
+        ));
+        break;
+      case 'start_over':
+        final week = slot.week;
+        final day = slot.day;
+        if (week == null || day == null) return;
+        await widget.progression.repeatWorkout(week: week, day: day);
+        await _loadData();
+        if (!mounted) return;
+        messenger.showSnackBar(SnackBar(
+          content: Text('Week $week · Day ${day + 1} starts fresh at your next workout slot.'),
+        ));
+        break;
+    }
+  }
 
   Future<void> _skipSlot(ScheduledSlot slot) async {
     final confirmed = await showDialog<bool>(

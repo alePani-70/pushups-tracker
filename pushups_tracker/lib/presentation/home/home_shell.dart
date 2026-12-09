@@ -102,6 +102,7 @@ class _HomeShellState extends State<HomeShell> {
             plan: widget.plan,
             rescheduleEngine: widget.rescheduleEngine,
             sessionStore: widget.sessionStore,
+            progression: widget.progression,
             refresh: _refresh,
             onOpenSettings: _openSettings,
             updateService: widget.updateService,

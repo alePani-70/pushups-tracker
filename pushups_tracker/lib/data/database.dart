@@ -418,6 +418,18 @@ class AppDatabase extends _$AppDatabase {
         .get();
   }
 
+  /// Most recently finished completed workout of [planId] (used by
+  /// "repeat last workout" on Home).
+  Future<Workout?> getLastCompletedWorkout({String? planId}) {
+    return (select(workouts)
+          ..where((w) =>
+              w.status.equals('completed') &
+              (planId == null ? const Constant(true) : w.planId.equals(planId)))
+          ..orderBy([(w) => OrderingTerm.desc(w.finishedAt), (w) => OrderingTerm.desc(w.id)])
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
   /// `"week:day"` keys of every completed workout (for program-browser marks),
   /// optionally only one plan's.
   Future<Set<String>> getCompletedDayKeys({String? planId}) async {

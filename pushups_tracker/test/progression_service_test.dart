@@ -122,6 +122,74 @@ void main() {
       expect((slots.first.week, slots.first.day, slots.first.resumeWorkoutId), (1, 0, null));
     });
 
+    test('repeatLastWorkout brings the last completed workout back from history', () async {
+      await activation.startPlan('pushups_100', week: 1, column: 2, initialTestResult: 8);
+      final slotId = await db.insertSlot(ScheduledSlotsCompanion(
+        planId: const Value('pushups_100'),
+        dueAt: Value(DateTime.now().subtract(const Duration(days: 2))),
+        week: const Value(1),
+        day: const Value(0),
+        kind: const Value('workout'),
+        status: const Value('done'),
+      ));
+      await db.insertWorkout(WorkoutsCompanion(
+        scheduledSlotId: Value(slotId),
+        planId: const Value('pushups_100'),
+        week: const Value(1),
+        day: const Value(0),
+        column: const Value(2),
+        status: const Value('completed'),
+        startedAt: Value(DateTime.now().subtract(const Duration(days: 2, hours: 1))),
+        finishedAt: Value(DateTime.now().subtract(const Duration(days: 2))),
+      ));
+      await progression.onWorkoutCompleted(week: 1, day: 0, column: 2);
+
+      final repeated = await progression.repeatLastWorkout();
+      expect((repeated!.week, repeated.day), (1, 0));
+      final s = await active();
+      expect((s.currentWeek, s.currentDay, s.pendingTest), (1, 0, null));
+      final slots = await pendingOf('pushups_100');
+      expect((slots.first.kind, slots.first.week, slots.first.day), ('workout', 1, 0));
+    });
+
+    test('repeatLastWorkout on a pending gate re-queues the workout before the test', () async {
+      await activation.startPlan('pushups_100', week: 1, column: 2, initialTestResult: 8);
+      for (var day = 0; day < 3; day++) {
+        await progression.onWorkoutCompleted(week: 1, day: day, column: 2);
+      }
+      for (var day = 0; day < 2; day++) {
+        await progression.onWorkoutCompleted(week: 2, day: day, column: 2);
+      }
+      final slotId = await db.insertSlot(ScheduledSlotsCompanion(
+        planId: const Value('pushups_100'),
+        dueAt: Value(DateTime.now().subtract(const Duration(days: 2))),
+        week: const Value(2),
+        day: const Value(2),
+        kind: const Value('workout'),
+        status: const Value('done'),
+      ));
+      await db.insertWorkout(WorkoutsCompanion(
+        scheduledSlotId: Value(slotId),
+        planId: const Value('pushups_100'),
+        week: const Value(2),
+        day: const Value(2),
+        column: const Value(2),
+        status: const Value('completed'),
+        startedAt: Value(DateTime.now().subtract(const Duration(days: 2, hours: 1))),
+        finishedAt: Value(DateTime.now().subtract(const Duration(days: 2))),
+      ));
+      await progression.onWorkoutCompleted(week: 2, day: 2, column: 2);
+      expect((await active()).pendingTest, isNotNull);
+
+      final repeated = await progression.repeatLastWorkout();
+      expect((repeated!.week, repeated.day), (2, 2));
+      final s = await active();
+      expect((s.currentWeek, s.currentDay, s.pendingTest), (2, 2, null));
+      final slots = await pendingOf('pushups_100');
+      expect((slots.first.kind, slots.first.week, slots.first.day), ('workout', 2, 2));
+      expect(slots[1].kind, 'exhaustion');
+    });
+
     test('pullups: runs through columns and tests to completed', () async {
       await activation.startPlan('pullups_50', week: 1, column: 1, initialTestResult: 1);
       expect((await pendingOf('pullups_50')).first.kind, 'workout');

@@ -588,33 +588,14 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         title: Text(isRun ? 'Run complete! 🏃' : 'Workout complete! 💪'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              isRun
-                  ? runSummaryLine(ws!, widget.settings.units)
-                  : 'Total reps: ${ws?.totalReps ?? 0}\n'
-                      'Best set: ${_bestSet(ws)}\n'
-                      'Extra reps on the + set: ${extra >= 0 ? '+$extra' : '$extra (below minimum)'}',
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Was it a hard one? Repeat this workout instead of moving on — '
-              'it will come back as your next workout.',
-              style: Theme.of(ctx).textTheme.bodySmall,
-            ),
-          ],
+        content: Text(
+          isRun
+              ? runSummaryLine(ws!, widget.settings.units)
+              : 'Total reps: ${ws?.totalReps ?? 0}\n'
+                  'Best set: ${_bestSet(ws)}\n'
+                  'Extra reps on the + set: ${extra >= 0 ? '+$extra' : '$extra (below minimum)'}',
         ),
         actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              _saveAndExit(repeat: true);
-            },
-            child: const Text('REPEAT WORKOUT'),
-          ),
           FilledButton(
             onPressed: () {
               Navigator.pop(ctx);

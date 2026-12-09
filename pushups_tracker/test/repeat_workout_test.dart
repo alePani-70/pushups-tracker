@@ -4,11 +4,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pushups_tracker/data/database.dart';
 import 'package:pushups_tracker/data/plan.dart';
+import 'package:pushups_tracker/presentation/dashboard/dashboard_screen.dart';
 import 'package:pushups_tracker/presentation/theme/app_theme.dart';
+import 'package:pushups_tracker/presentation/widgets/app_settings_scope.dart';
 import 'package:pushups_tracker/presentation/workout_session/bloc/workout_bloc.dart';
 import 'package:pushups_tracker/presentation/workout_session/workout_session_screen.dart';
 import 'package:pushups_tracker/services/app_settings.dart';
 import 'package:pushups_tracker/services/notification_service.dart';
+import 'package:pushups_tracker/services/plan_activation_service.dart';
 import 'package:pushups_tracker/services/progression_service.dart';
 import 'package:pushups_tracker/services/reschedule_engine.dart';
 import 'package:pushups_tracker/services/session_store.dart';
@@ -22,6 +25,8 @@ void main() {
   late PlanLookup planFor;
   late AppDatabase db;
   late ProgressionService progression;
+  late PlanActivationService activation;
+  late RescheduleEngine schedule;
   late AppSettings settings;
 
   setUpAll(() async {
@@ -47,8 +52,9 @@ void main() {
     settings = AppSettings();
     await settings.load();
     db = memoryDb();
-    final schedule = RescheduleEngine(db, NotificationService(), planFor);
+    schedule = RescheduleEngine(db, NotificationService(), planFor);
     progression = ProgressionService(db, planFor, schedule);
+    activation = PlanActivationService(db, planFor, schedule);
     await seedUser(db);
   });
 
@@ -77,7 +83,7 @@ void main() {
     return bloc;
   }
 
-  testWidgets('complete dialog offers REPEAT WORKOUT next to SAVE & FINISH', (tester) async {
+  testWidgets('complete dialog no longer offers repeat (it lives on Home)', (tester) async {
     final bloc = await pump(tester);
     bloc.add(const WorkoutStarted(week: 1, day: 0, column: 1));
     await tester.pump();
@@ -97,9 +103,9 @@ void main() {
 
     expect(bloc.state.status, WorkoutBlocStatus.complete);
     expect(find.text('Workout complete! 💪'), findsOneWidget);
-    expect(find.text('REPEAT WORKOUT'), findsOneWidget);
+    expect(find.text('REPEAT WORKOUT'), findsNothing, reason: 'repeat now lives on Home → Next Up ⋮');
+    expect(find.textContaining('Repeat this workout'), findsNothing);
     expect(find.text('SAVE & FINISH'), findsWidgets);
-    expect(find.textContaining('Repeat this workout'), findsOneWidget);
   });
 
   testWidgets('leaving mid-workout offers REPEAT FROM START', (tester) async {
@@ -115,5 +121,59 @@ void main() {
     expect(find.text('Leave workout?'), findsOneWidget);
     expect(find.text('REPEAT FROM START'), findsOneWidget);
     expect(find.text('SAVE & EXIT'), findsOneWidget);
+  });
+
+  testWidgets('Home Next Up ⋮ repeats the last completed workout', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    await activation.startPlan('pushups_100', week: 1, column: 1, initialTestResult: 8);
+    final slotId = await db.insertSlot(ScheduledSlotsCompanion(
+      planId: const Value('pushups_100'),
+      dueAt: Value(DateTime.now().subtract(const Duration(days: 2))),
+      week: const Value(1),
+      day: const Value(0),
+      kind: const Value('workout'),
+      status: const Value('done'),
+    ));
+    await db.insertWorkout(WorkoutsCompanion(
+      scheduledSlotId: Value(slotId),
+      planId: const Value('pushups_100'),
+      week: const Value(1),
+      day: const Value(0),
+      column: const Value(1),
+      status: const Value('completed'),
+      startedAt: Value(DateTime.now().subtract(const Duration(days: 2, hours: 1))),
+      finishedAt: Value(DateTime.now().subtract(const Duration(days: 2))),
+    ));
+    await progression.onWorkoutCompleted(week: 1, day: 0, column: 1);
+
+    await tester.pumpWidget(MaterialApp(
+      theme: buildLightTheme(),
+      home: AppSettingsScope(
+        settings: settings,
+        child: DashboardScreen(
+          db: db,
+          plan: planFor('pushups_100'),
+          rescheduleEngine: schedule,
+          sessionStore: SessionStore(),
+          progression: progression,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('next-up-menu')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('next-up-menu')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Repeat last workout'), findsOneWidget);
+
+    await tester.tap(find.textContaining('Repeat last workout'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('will repeat at your next workout slot'), findsOneWidget);
+
+    final state = (await db.getActivePlanState())!;
+    expect((state.currentWeek, state.currentDay), (1, 0), reason: 'the last workout is next again');
   });
 }
