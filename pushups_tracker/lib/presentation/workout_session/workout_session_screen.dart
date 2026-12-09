@@ -505,7 +505,7 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
     bloc.add(const SetCompleted());
   }
 
-  Future<void> _saveAndExit() async {
+  Future<void> _saveAndExit({bool repeat = false}) async {
     if (_saving) return;
     setState(() => _saving = true);
 
@@ -514,7 +514,7 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
     final done = bloc.stream.firstWhere(
       (s) => s.status == WorkoutBlocStatus.saved || s.error != null,
     );
-    bloc.add(const WorkoutSaved());
+    bloc.add(WorkoutSaved(repeat: repeat));
     final result = await done;
 
     if (!mounted) return;
@@ -548,13 +548,16 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
         content: Text(
           ws.isRunSession
               ? '${ws.completedSets} of ${ws.totalSets} segments done. '
-                  'Save to resume from this point at your next workout slot.'
+                  'Save to resume from this point at your next workout slot.\n\n'
+                  'Repeat from start saves this attempt and schedules the same workout fresh.'
               : '${ws.completedSets} of ${ws.totalSets} sets done (${ws.totalReps} reps). '
-                  'Save to resume from this point at your next workout slot.',
+                  'Save to resume from this point at your next workout slot.\n\n'
+                  'Repeat from start saves this attempt and schedules the same workout fresh.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, 'stay'), child: const Text('KEEP GOING')),
           TextButton(onPressed: () => Navigator.pop(ctx, 'discard'), child: const Text('DISCARD')),
+          TextButton(onPressed: () => Navigator.pop(ctx, 'repeat'), child: const Text('REPEAT FROM START')),
           FilledButton(onPressed: () => Navigator.pop(ctx, 'save'), child: const Text('SAVE & EXIT')),
         ],
       ),
@@ -563,6 +566,9 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
     switch (choice) {
       case 'save':
         await _saveAndExit();
+        break;
+      case 'repeat':
+        await _saveAndExit(repeat: true);
         break;
       case 'discard':
         bloc.add(const WorkoutDiscarded());
@@ -582,14 +588,33 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         title: Text(isRun ? 'Run complete! 🏃' : 'Workout complete! 💪'),
-        content: Text(
-          isRun
-              ? runSummaryLine(ws!, widget.settings.units)
-              : 'Total reps: ${ws?.totalReps ?? 0}\n'
-                  'Best set: ${_bestSet(ws)}\n'
-                  'Extra reps on the + set: ${extra >= 0 ? '+$extra' : '$extra (below minimum)'}',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              isRun
+                  ? runSummaryLine(ws!, widget.settings.units)
+                  : 'Total reps: ${ws?.totalReps ?? 0}\n'
+                      'Best set: ${_bestSet(ws)}\n'
+                      'Extra reps on the + set: ${extra >= 0 ? '+$extra' : '$extra (below minimum)'}',
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Was it a hard one? Repeat this workout instead of moving on — '
+              'it will come back as your next workout.',
+              style: Theme.of(ctx).textTheme.bodySmall,
+            ),
+          ],
         ),
         actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _saveAndExit(repeat: true);
+            },
+            child: const Text('REPEAT WORKOUT'),
+          ),
           FilledButton(
             onPressed: () {
               Navigator.pop(ctx);

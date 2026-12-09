@@ -711,12 +711,23 @@ class WorkoutBloc extends Bloc<WorkoutEvent, WorkoutBlocState> {
       String? message;
       if (isComplete) {
         await _db.updateSlotStatus(slotId!, 'done');
-        final route = await _progression.onWorkoutCompleted(
-          week: ws.week,
-          day: ws.day,
-          column: ws.column,
-        );
-        message = route.message;
+        if (event.repeat) {
+          await _progression.repeatWorkout(week: ws.week, day: ws.day);
+          message = 'Saved. Week ${ws.week} · Day ${ws.day + 1} will repeat at your next workout slot.';
+        } else {
+          final route = await _progression.onWorkoutCompleted(
+            week: ws.week,
+            day: ws.day,
+            column: ws.column,
+          );
+          message = route.message;
+        }
+      } else if (event.repeat) {
+        // Redo from scratch: the partial session stays in history (abandoned),
+        // and the same workout is scheduled fresh for the next slot.
+        await _db.updateSlotStatus(slotId!, 'rescheduled');
+        await _progression.repeatWorkout(week: ws.week, day: ws.day);
+        message = 'Saved as incomplete. Week ${ws.week} · Day ${ws.day + 1} will start fresh at your next workout slot.';
       } else {
         await _progression.onWorkoutIncomplete(slotId: slotId!);
         final stepNoun = ws.isRunSession ? 'segment' : 'set';

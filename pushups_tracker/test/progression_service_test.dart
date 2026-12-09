@@ -77,6 +77,51 @@ void main() {
       expect(tests.map((t) => (t.planId, t.kind)), [('pushups_100', 'initial'), ('pushups_100', 'exhaustion')]);
     });
 
+    test('repeatWorkout keeps the same day and pushes the week gate behind it', () async {
+      await activation.startPlan('pushups_100', week: 1, column: 2, initialTestResult: 8);
+      // Reach Week 2 · Day 3 — completing it normally would queue ET1.
+      for (var day = 0; day < 3; day++) {
+        await progression.onWorkoutCompleted(week: 1, day: day, column: 2);
+      }
+      for (var day = 0; day < 2; day++) {
+        await progression.onWorkoutCompleted(week: 2, day: day, column: 2);
+      }
+      await progression.repeatWorkout(week: 2, day: 2);
+
+      final s = await active();
+      expect((s.currentWeek, s.currentDay, s.pendingTest), (2, 2, null));
+      final slots = await pendingOf('pushups_100');
+      expect((slots.first.kind, slots.first.week, slots.first.day), ('workout', 2, 2));
+      expect(slots[1].kind, 'exhaustion', reason: 'the gate waits until after the repeated workout');
+    });
+
+    test('repeatWorkout abandons resumable work for that day', () async {
+      await activation.startPlan('pushups_100', week: 1, column: 2, initialTestResult: 8);
+      final slotId = await db.insertSlot(ScheduledSlotsCompanion(
+        planId: const Value('pushups_100'),
+        dueAt: Value(DateTime.now()),
+        week: const Value(1),
+        day: const Value(0),
+        kind: const Value('workout'),
+        status: const Value('pending'),
+      ));
+      final workoutId = await db.insertWorkout(WorkoutsCompanion(
+        scheduledSlotId: Value(slotId),
+        planId: const Value('pushups_100'),
+        week: const Value(1),
+        day: const Value(0),
+        column: const Value(2),
+        status: const Value('incomplete'),
+      ));
+      expect(await db.getIncompleteWorkouts(planId: 'pushups_100'), hasLength(1));
+
+      await progression.repeatWorkout(week: 1, day: 0);
+      expect(await db.getIncompleteWorkouts(planId: 'pushups_100'), isEmpty);
+      expect((await db.getWorkout(workoutId))!.status, 'abandoned');
+      final slots = await pendingOf('pushups_100');
+      expect((slots.first.week, slots.first.day, slots.first.resumeWorkoutId), (1, 0, null));
+    });
+
     test('pullups: runs through columns and tests to completed', () async {
       await activation.startPlan('pullups_50', week: 1, column: 1, initialTestResult: 1);
       expect((await pendingOf('pullups_50')).first.kind, 'workout');

@@ -111,8 +111,14 @@ class RestSkipped extends WorkoutEvent {
 }
 
 /// Persist the workout (complete or incomplete) and update the program state.
+/// With [repeat] the same week/day is scheduled again at the next workout day
+/// instead of advancing (or resuming) — the complement of skipping a slot.
 class WorkoutSaved extends WorkoutEvent {
-  const WorkoutSaved();
+  final bool repeat;
+  const WorkoutSaved({this.repeat = false});
+
+  @override
+  List<Object?> get props => [repeat];
 }
 
 /// Throw the in-memory session away (clears the crash-recovery snapshot).

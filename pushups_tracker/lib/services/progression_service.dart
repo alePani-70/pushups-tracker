@@ -99,6 +99,37 @@ class ProgressionService {
     await _schedule.rebuildSchedule(from: RescheduleEngine.startOfTomorrow());
   }
 
+  /// Schedule the same workout day again instead of advancing. Used when the
+  /// session was hard (repeat a completed workout) or saved incomplete (redo it
+  /// from scratch). Any resumable incomplete row for that day becomes
+  /// `abandoned`, so the rebuilt schedule emits a fresh workout, not a resume
+  /// slot. The position does not move, so skip/repeat stay complements: skip
+  /// pushes the same day one slot later, repeat keeps it there after doing it.
+  Future<void> repeatWorkout({required int week, required int day}) async {
+    final state = await _activeState();
+
+    for (final workout in await _db.getIncompleteWorkouts(planId: state.planId)) {
+      if (workout.week != week || workout.day != day) continue;
+      await _db.updateWorkoutStatus(workout.id, 'abandoned');
+      // A pending slot referenced by the workout cannot be deleted by the
+      // rebuild (FK), so retire it first. The save path already does this;
+      // repeating straight from the service keeps the same guarantee.
+      final slot = await _db.getSlot(workout.scheduledSlotId);
+      if (slot != null && slot.status == 'pending') {
+        await _db.updateSlotStatus(slot.id, 'rescheduled');
+      }
+    }
+
+    await _writePosition(
+      state,
+      week: Value(week),
+      day: Value(day),
+      pendingTest: const Value(null),
+      completedAt: const Value(null),
+    );
+    await _schedule.rebuildSchedule(from: RescheduleEngine.startOfTomorrow(), planId: state.planId);
+  }
+
   // ------------------------------------------------------------ tests
 
   /// Which exhaustion test is due for this plan (`ET1`..`ET3`), or null when

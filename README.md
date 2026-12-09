@@ -9,6 +9,7 @@ A Flutter training app for the [hundredpushups.com](https://hundredpushups.com) 
 - **In-app updates**: the app checks the latest GitHub release, shows its notes and downloads + opens the Android installer
 - **Smart routing**: test results automatically determine your week/column; repeat weeks when needed
 - **Workout session**: large tap-to-count rep counter, haptic feedback, rest timer with +15s / skip, screen wake-lock
+- **Repeat or skip**: after a hard or unfinished workout, repeat the same day instead of advancing; skip postpones a slot to the next workout day
 - **Schedule & notifications**: pick 3 days/week + time; local push notifications for upcoming workouts/tests (no server)
 - **Missed / incomplete handling**: unfinished work is automatically reprogrammed to the next workout slot; catch-up cards on Home
 - **Progress tracking**: SQLite database stores every rep, set, and test; line chart of max reps over time + weekly volume bar chart

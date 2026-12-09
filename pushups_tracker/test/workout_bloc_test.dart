@@ -139,6 +139,49 @@ void main() {
     expect((await db.getStepsForWorkout(workout.id)).map((r) => r.unit).toSet(), {'reps'});
   });
 
+  test('repeat: saving a completed workout keeps the same day as the next slot', () async {
+    await activation.startPlan('pullups_50', week: 1, column: 2);
+    final bloc = blocFor('pullups_50');
+    addTearDown(bloc.close);
+
+    var s = await send(bloc, const WorkoutStarted(week: 1, day: 0, column: 2));
+    final total = s.workout!.totalSets;
+    for (var i = 0; i < total; i++) {
+      s = await send(bloc, const StepCompleted(performed: 3));
+      if (s.status == WorkoutBlocStatus.resting) s = await send(bloc, const RestSkipped());
+    }
+    expect(s.status, WorkoutBlocStatus.complete);
+
+    bloc.add(const WorkoutSaved(repeat: true));
+    s = await bloc.stream.firstWhere((x) => x.status == WorkoutBlocStatus.saved);
+
+    final state = (await db.getActivePlanState())!;
+    expect((state.currentWeek, state.currentDay, state.pendingTest), (1, 0, null));
+    expect(s.message, contains('will repeat'));
+    final pending = (await db.getPendingSlots()).where((x) => x.planId == 'pullups_50').first;
+    expect((pending.kind, pending.week, pending.day, pending.resumeWorkoutId),
+        ('workout', 1, 0, null), reason: 'the same day comes back, no advance');
+    expect((await db.select(db.workouts).get()).single.status, 'completed');
+  });
+
+  test('repeat from an incomplete session abandons it and schedules a fresh workout', () async {
+    await activation.startPlan('pullups_50', week: 1, column: 2);
+    final bloc = blocFor('pullups_50');
+    addTearDown(bloc.close);
+
+    await send(bloc, const WorkoutStarted(week: 1, day: 0, column: 2));
+    await send(bloc, const StepCompleted(performed: 2)); // one set done, resting
+    bloc.add(const WorkoutSaved(repeat: true));
+    final s = await bloc.stream.firstWhere((x) => x.status == WorkoutBlocStatus.saved);
+
+    expect(s.message, contains('start fresh'));
+    final workout = (await db.select(db.workouts).get()).single;
+    expect(workout.status, 'abandoned', reason: 'partial attempt stays in history but is not resumable');
+    final pending = (await db.getPendingSlots()).where((x) => x.planId == 'pullups_50').first;
+    expect((pending.kind, pending.week, pending.day, pending.resumeWorkoutId),
+        ('workout', 1, 0, null), reason: 'fresh copy of the same day, not a resume slot');
+  });
+
   test('snapshots from before multi-plan restore as rep steps', () {
     final old = SetState.fromJson(const {'index': 0, 'prescribed': 5, 'isPlus': false, 'performed': 3});
     expect((old.unit, old.pace, old.isReps), ('reps', null, true));
