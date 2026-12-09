@@ -3,6 +3,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/models/units.dart';
 
+/// App-wide appearance choice (Settings → Appearance). Defaults to following
+/// the phone, but either variant can be pinned.
+enum ThemeSetting { system, light, dark }
+
 /// User preferences that do not belong in the relational history
 /// (spec §3.7). Backed by shared_preferences; notifies listeners on change.
 class AppSettings extends ChangeNotifier {
@@ -12,6 +16,7 @@ class AppSettings extends ChangeNotifier {
   static const _kTimerAlerts = 'settings.timerAlerts';
   static const _kUnits = 'settings.units';
   static const _kVoice = 'settings.voiceAnnouncements';
+  static const _kTheme = 'settings.themeMode';
 
   /// Pre-multi-plan key of [timerAlerts] ("rest-over alert"). Read once as a
   /// fallback and migrated to [_kTimerAlerts] so the user's choice survives.
@@ -23,6 +28,7 @@ class AppSettings extends ChangeNotifier {
   bool _timerAlerts = true;
   bool _voiceAnnouncements = true;
   UnitSystem _units = UnitSystem.metric;
+  ThemeSetting _theme = ThemeSetting.system;
 
   /// Vibrate on each rep and when a rest ends.
   bool get haptics => _haptics;
@@ -44,6 +50,12 @@ class AppSettings extends ChangeNotifier {
   /// Speak the coach voice at the start of every set/segment and at each rest.
   bool get voiceAnnouncements => _voiceAnnouncements;
 
+  /// Light/dark/system preference (default: follow the phone).
+  ThemeSetting get theme => _theme;
+
+  static ThemeSetting _parseTheme(String? raw) => ThemeSetting.values
+      .firstWhere((t) => t.name == raw, orElse: () => ThemeSetting.system);
+
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     _haptics = prefs.getBool(_kHaptics) ?? true;
@@ -54,6 +66,7 @@ class AppSettings extends ChangeNotifier {
     _timerAlerts = stored ?? legacy ?? true;
     _units = UnitSystem.parse(prefs.getString(_kUnits));
     _voiceAnnouncements = prefs.getBool(_kVoice) ?? true;
+    _theme = _parseTheme(prefs.getString(_kTheme));
     if (stored == null && legacy != null) {
       await prefs.setBool(_kTimerAlerts, legacy);
       await prefs.remove(legacyRestEndAlertKey);
@@ -61,17 +74,29 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setHaptics(bool value) => _set(_kHaptics, value, () => _haptics = value);
-  Future<void> setSound(bool value) => _set(_kSound, value, () => _sound = value);
-  Future<void> setKeepAwake(bool value) => _set(_kKeepAwake, value, () => _keepAwake = value);
-  Future<void> setTimerAlerts(bool value) => _set(_kTimerAlerts, value, () => _timerAlerts = value);
-  Future<void> setVoiceAnnouncements(bool value) => _set(_kVoice, value, () => _voiceAnnouncements = value);
+  Future<void> setHaptics(bool value) =>
+      _set(_kHaptics, value, () => _haptics = value);
+  Future<void> setSound(bool value) =>
+      _set(_kSound, value, () => _sound = value);
+  Future<void> setKeepAwake(bool value) =>
+      _set(_kKeepAwake, value, () => _keepAwake = value);
+  Future<void> setTimerAlerts(bool value) =>
+      _set(_kTimerAlerts, value, () => _timerAlerts = value);
+  Future<void> setVoiceAnnouncements(bool value) =>
+      _set(_kVoice, value, () => _voiceAnnouncements = value);
 
   Future<void> setUnits(UnitSystem value) async {
     _units = value;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kUnits, value.name);
+  }
+
+  Future<void> setTheme(ThemeSetting value) async {
+    _theme = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kTheme, value.name);
   }
 
   Future<void> _set(String key, bool value, VoidCallback apply) async {
@@ -83,11 +108,21 @@ class AppSettings extends ChangeNotifier {
 
   Future<void> reset() async {
     final prefs = await SharedPreferences.getInstance();
-    for (final k in [_kHaptics, _kSound, _kKeepAwake, _kTimerAlerts, _kUnits, _kVoice, legacyRestEndAlertKey]) {
+    for (final k in [
+      _kHaptics,
+      _kSound,
+      _kKeepAwake,
+      _kTimerAlerts,
+      _kUnits,
+      _kVoice,
+      _kTheme,
+      legacyRestEndAlertKey
+    ]) {
       await prefs.remove(k);
     }
     _haptics = _sound = _keepAwake = _timerAlerts = true;
     _voiceAnnouncements = true;
+    _theme = ThemeSetting.system;
     _units = UnitSystem.metric;
     notifyListeners();
   }

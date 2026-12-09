@@ -104,13 +104,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ListTile(
                 leading: Icon(planKindIcon(widget.plan.kind)),
                 title: Text(widget.plan.name),
-                subtitle: Text(
-                    _planState == null ? 'Not active' : 'Active · ${PlanActivationService.positionLabel(_planState!)}'),
+                subtitle: Text(_planState == null
+                    ? 'Not active'
+                    : 'Active · ${PlanActivationService.positionLabel(_planState!)}'),
               ),
               ListTile(
                 leading: const Icon(Icons.swap_horiz),
                 title: const Text('Switch plan'),
-                subtitle: const Text('Pauses this plan — resume it later where you left off'),
+                subtitle: const Text(
+                    'Pauses this plan — resume it later where you left off'),
                 trailing: const Icon(Icons.chevron_right),
                 enabled: _user != null && !_busy,
                 onTap: () => Navigator.push(
@@ -128,7 +130,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const _SectionHeader('Profile'),
               ListTile(
                 leading: const Icon(Icons.person_outline),
-                title: Text(_user == null || _user!.name.trim().isEmpty ? 'Your profile' : _user!.name),
+                title: Text(_user == null || _user!.name.trim().isEmpty
+                    ? 'Your profile'
+                    : _user!.name),
                 subtitle: Text(_profileSummary()),
                 trailing: const Icon(Icons.chevron_right),
                 enabled: _user != null && !_busy,
@@ -146,7 +150,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ListTile(
                 leading: const Icon(Icons.menu_book_outlined),
                 title: const Text('View program'),
-                subtitle: const Text('Every week, day and column, plus the test gates'),
+                subtitle: const Text(
+                    'Every week, day and column, plus the test gates'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(
                   context,
@@ -154,35 +159,67 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     builder: (_) => ProgramScreen(
                       plan: widget.plan,
                       db: widget.db,
-                      initialWeek: (_planState?.currentWeek ?? 1).clamp(1, widget.plan.lastWeek),
+                      initialWeek: (_planState?.currentWeek ?? 1)
+                          .clamp(1, widget.plan.lastWeek),
                       initialColumn: _planState?.currentColumn ?? 1,
                     ),
                   ),
                 ),
               ),
               const Divider(),
+              const _SectionHeader('Appearance'),
+              ListTile(
+                key: const ValueKey('settings-theme'),
+                leading: const Icon(Icons.brightness_6_outlined),
+                title: const Text('Theme'),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Follow the phone, or pin light / dark'),
+                    const SizedBox(height: 8),
+                    SegmentedButton<ThemeSetting>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(
+                            value: ThemeSetting.system, label: Text('System')),
+                        ButtonSegment(
+                            value: ThemeSetting.light, label: Text('Light')),
+                        ButtonSegment(
+                            value: ThemeSetting.dark, label: Text('Dark')),
+                      ],
+                      selected: {s.theme},
+                      onSelectionChanged: (v) => s.setTheme(v.single),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(),
               const _SectionHeader('Workout session'),
               SwitchListTile(
                 title: const Text('Haptic feedback'),
-                subtitle: const Text('Vibrate on each rep and when a rest ends'),
+                subtitle:
+                    const Text('Vibrate on each rep and when a rest ends'),
                 value: s.haptics,
                 onChanged: s.setHaptics,
               ),
               SwitchListTile(
                 title: const Text('Countdown sound'),
-                subtitle: const Text('Tick during the last 3 seconds of a rest'),
+                subtitle:
+                    const Text('Tick during the last 3 seconds of a rest'),
                 value: s.sound,
                 onChanged: s.setSound,
               ),
               SwitchListTile(
                 title: const Text('Keep screen awake'),
-                subtitle: const Text('Prevent the screen from locking during a workout'),
+                subtitle: const Text(
+                    'Prevent the screen from locking during a workout'),
                 value: s.keepAwake,
                 onChanged: s.setKeepAwake,
               ),
               SwitchListTile(
                 title: const Text('Timer alerts'),
-                subtitle: const Text('Notification when a rest or a run segment ends while the screen is off'),
+                subtitle: const Text(
+                    'Notification when a rest or a run segment ends while the screen is off'),
                 value: s.timerAlerts,
                 onChanged: s.setTimerAlerts,
               ),
@@ -194,13 +231,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ? '${widget.voice!.label} announces every set, segment and rest'
                     : 'Voice pack not available in this build'),
                 value: s.voiceAnnouncements,
-                onChanged: widget.voice?.ready == true ? s.setVoiceAnnouncements : null,
+                onChanged: widget.voice?.ready == true
+                    ? s.setVoiceAnnouncements
+                    : null,
               ),
               ListTile(
                 key: const ValueKey('settings-voice-preview'),
                 leading: const Icon(Icons.play_circle_outline),
                 title: const Text('Preview the coach voice'),
-                subtitle: const Text('Serie dos de cinco: doce flexiones. Descanso: sesenta segundos.'),
+                subtitle: const Text(
+                    'Serie dos de cinco: doce flexiones. Descanso: sesenta segundos.'),
                 enabled: widget.voice?.ready == true && !_busy,
                 onTap: () => widget.voice?.preview(),
               ),
@@ -215,8 +255,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     SegmentedButton<UnitSystem>(
                       showSelectedIcon: false,
                       segments: const [
-                        ButtonSegment(value: UnitSystem.metric, label: Text('Metric')),
-                        ButtonSegment(value: UnitSystem.imperial, label: Text('Imperial')),
+                        ButtonSegment(
+                            value: UnitSystem.metric, label: Text('Metric')),
+                        ButtonSegment(
+                            value: UnitSystem.imperial,
+                            label: Text('Imperial')),
                       ],
                       selected: {s.units},
                       onSelectionChanged: (v) => s.setUnits(v.single),
@@ -248,14 +291,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ListTile(
                 leading: const Icon(Icons.ios_share),
                 title: const Text('Export data'),
-                subtitle: const Text('CSV per table + JSON backup via the share sheet'),
+                subtitle: const Text(
+                    'CSV per table + JSON backup via the share sheet'),
                 enabled: !_busy,
                 onTap: _export,
               ),
               ListTile(
-                leading: Icon(Icons.delete_forever, color: theme.colorScheme.error),
-                title: Text('Reset program', style: TextStyle(color: theme.colorScheme.error)),
-                subtitle: const Text('Deletes all history and starts onboarding again'),
+                leading:
+                    Icon(Icons.delete_forever, color: theme.colorScheme.error),
+                title: Text('Reset program',
+                    style: TextStyle(color: theme.colorScheme.error)),
+                subtitle: const Text(
+                    'Deletes all history and starts onboarding again'),
                 enabled: !_busy,
                 onTap: _resetProgram,
               ),
@@ -264,7 +311,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ListTile(
                 leading: const Icon(Icons.info_outline),
                 title: const Text('Konatus'),
-                subtitle: Text(_version == null ? 'Version —' : 'Version $_version'),
+                subtitle:
+                    Text(_version == null ? 'Version —' : 'Version $_version'),
               ),
               ListTile(
                 key: const ValueKey('settings-check-updates'),
@@ -272,7 +320,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 title: const Text('Check for updates'),
                 subtitle: const Text('Downloads the latest APK from GitHub'),
                 trailing: const Icon(Icons.chevron_right),
-                enabled: _version != null && !_busy && widget.updateService != null,
+                enabled:
+                    _version != null && !_busy && widget.updateService != null,
                 onTap: _checkUpdates,
               ),
               const SizedBox(height: 24),
@@ -301,7 +350,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (u.weightKg != null) formatWeight(u.weightKg!, widget.settings.units),
       if (u.sex != 'unspecified') ProfileData.sexLabel(u.sex),
     ];
-    return parts.isEmpty ? 'Optional · add your name, age and weight' : parts.join(' · ');
+    return parts.isEmpty
+        ? 'Optional · add your name, age and weight'
+        : parts.join(' · ');
   }
 
   String _scheduleSummary() {
@@ -331,7 +382,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (user == null) return;
     final saved = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => ProfileEditScreen(db: widget.db, user: user, units: widget.settings.units)),
+      MaterialPageRoute(
+          builder: (_) => ProfileEditScreen(
+              db: widget.db, user: user, units: widget.settings.units)),
     );
     if (saved == true) await _loadUser();
   }
@@ -353,7 +406,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           for (var c = 1; c <= nCols; c++)
             ListTile(
-              leading: Icon(c == current ? Icons.radio_button_checked : Icons.radio_button_off),
+              leading: Icon(c == current
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_off),
               title: Text('Column $c'),
               onTap: () => Navigator.pop(ctx, c),
             ),
@@ -361,13 +416,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (chosen == null || chosen == current) return;
-    await _run(() => widget.progression.overrideColumn(chosen), 'Column set to $chosen for your next workout');
+    await _run(() => widget.progression.overrideColumn(chosen),
+        'Column set to $chosen for your next workout');
   }
 
   Future<void> _repeatWeek() async {
     final state = _planState;
     if (state == null) return;
-    final maxWeek = (state.pendingTest != null ? (state.currentWeek ?? 1) - 1 : (state.currentWeek ?? 1))
+    final maxWeek = (state.pendingTest != null
+            ? (state.currentWeek ?? 1) - 1
+            : (state.currentWeek ?? 1))
         .clamp(1, widget.plan.lastWeek);
     final chosen = await showDialog<int>(
       context: context,
@@ -376,7 +434,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(24, 0, 24, 12),
-            child: Text('Your schedule restarts at Day 1 of the chosen week, tomorrow or later. '
+            child: Text(
+                'Your schedule restarts at Day 1 of the chosen week, tomorrow or later. '
                 'Completed workouts stay in your history.'),
           ),
           for (var w = 1; w <= maxWeek; w++)
@@ -388,7 +447,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (chosen == null) return;
-    await _run(() => widget.progression.repeatWeek(chosen), 'Schedule rebuilt from Week $chosen, Day 1');
+    await _run(() => widget.progression.repeatWeek(chosen),
+        'Schedule rebuilt from Week $chosen, Day 1');
   }
 
   Future<void> _checkUpdates() async {
@@ -402,11 +462,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       setState(() => _busy = false);
       if (info == null) {
         messenger.showSnackBar(SnackBar(
-          content: Text('Konatus is up to date${_version == null ? '' : ' (v$_version)'}'),
+          content: Text(
+              'Konatus is up to date${_version == null ? '' : ' (v$_version)'}'),
         ));
         return;
       }
-      await showUpdateDialog(context, service: service, info: info, currentVersion: _version);
+      await showUpdateDialog(context,
+          service: service, info: info, currentVersion: _version);
     } on UpdateException catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -414,7 +476,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      messenger.showSnackBar(SnackBar(content: Text('Update check failed: $e')));
+      messenger
+          .showSnackBar(SnackBar(content: Text('Update check failed: $e')));
     }
   }
 
@@ -435,9 +498,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           'Consider exporting your data first.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('CANCEL')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('CANCEL')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+            style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(ctx).colorScheme.error),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('DELETE EVERYTHING'),
           ),
@@ -453,16 +519,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await widget.settings.reset();
       await widget.db.resetAll();
       if (!mounted) return;
-      Navigator.of(context).pushNamedAndRemoveUntil('/onboarding', (_) => false);
+      Navigator.of(context)
+          .pushNamedAndRemoveUntil('/onboarding', (_) => false);
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Reset failed: $e')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Reset failed: $e')));
     }
   }
 
   /// Runs an async action with a busy guard and surfaces the outcome.
-  Future<void> _run(Future<Object?> Function() action, String? successMessage) async {
+  Future<void> _run(
+      Future<Object?> Function() action, String? successMessage) async {
     if (_busy) return;
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);

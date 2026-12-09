@@ -34,11 +34,16 @@ void main() async {
   final settings = AppSettings();
   await settings.load();
 
-  final rescheduleEngine = RescheduleEngine(db, notifications, activePlan.planFor, units: () => settings.units);
-  final progression = ProgressionService(db, activePlan.planFor, rescheduleEngine);
-  final planActivation = PlanActivationService(db, activePlan.planFor, rescheduleEngine);
+  final rescheduleEngine = RescheduleEngine(
+      db, notifications, activePlan.planFor,
+      units: () => settings.units);
+  final progression =
+      ProgressionService(db, activePlan.planFor, rescheduleEngine);
+  final planActivation =
+      PlanActivationService(db, activePlan.planFor, rescheduleEngine);
   final sessionStore = SessionStore();
-  final exportService = ExportService(db, planName: (id) => planRepo.planOrNull(id)?.name);
+  final exportService =
+      ExportService(db, planName: (id) => planRepo.planOrNull(id)?.name);
 
   final voice = BundledVoiceCoach();
   await voice.init();
@@ -95,53 +100,64 @@ class PushupsApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Konatus',
-      debugShowCheckedModeBanner: false,
-      theme: buildLightTheme(),
-      darkTheme: buildDarkTheme(),
-      themeMode: ThemeMode.system,
-      initialRoute: initialRoute,
-      // Above the Navigator, so every route can read the units preference.
-      builder: (context, child) => AppSettingsScope(settings: settings, child: child!),
-      // Builders read activePlan.plan when the route is pushed: after a plan
-      // switch, pushing /dashboard again renders the newly active plan.
-      routes: {
-        '/onboarding': (context) => OnboardingScreen(
-              db: db,
-              activePlan: activePlan,
-              planActivation: planActivation,
-              notifications: notifications,
-            ),
-        '/dashboard': (context) => HomeShell(
-              db: db,
-              plan: activePlan.plan,
-              activePlan: activePlan,
-              planActivation: planActivation,
-              rescheduleEngine: rescheduleEngine,
-              progression: progression,
-              notifications: notifications,
-              sessionStore: sessionStore,
-              settings: settings,
-              exportService: exportService,
-              voice: voice,
-              updateService: updateService,
-            ),
-        '/workout': (context) => BlocProvider(
-              create: (_) => WorkoutBloc(db, activePlan.plan, progression, sessionStore, notifications, settings),
-              child: WorkoutSessionScreen(
-                settings: settings,
-                exerciseLabel: activePlan.plan.unitNoun,
-                plan: activePlan.plan,
-                voice: voice,
+    // The theme chosen in Settings must re-render MaterialApp itself, so the
+    // preference is read through a ListenableBuilder above it.
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) => MaterialApp(
+        title: 'Konatus',
+        debugShowCheckedModeBanner: false,
+        theme: buildLightTheme(),
+        darkTheme: buildDarkTheme(),
+        themeMode: switch (settings.theme) {
+          ThemeSetting.system => ThemeMode.system,
+          ThemeSetting.light => ThemeMode.light,
+          ThemeSetting.dark => ThemeMode.dark,
+        },
+        initialRoute: initialRoute,
+        // Above the Navigator, so every route can read the units preference.
+        builder: (context, child) =>
+            AppSettingsScope(settings: settings, child: child!),
+        // Builders read activePlan.plan when the route is pushed: after a plan
+        // switch, pushing /dashboard again renders the newly active plan.
+        routes: {
+          '/onboarding': (context) => OnboardingScreen(
+                db: db,
+                activePlan: activePlan,
+                planActivation: planActivation,
+                notifications: notifications,
               ),
-            ),
-        '/test': (context) => TestScreen(
-              db: db,
-              plan: activePlan.plan,
-              progression: progression,
-            ),
-      },
+          '/dashboard': (context) => HomeShell(
+                db: db,
+                plan: activePlan.plan,
+                activePlan: activePlan,
+                planActivation: planActivation,
+                rescheduleEngine: rescheduleEngine,
+                progression: progression,
+                notifications: notifications,
+                sessionStore: sessionStore,
+                settings: settings,
+                exportService: exportService,
+                voice: voice,
+                updateService: updateService,
+              ),
+          '/workout': (context) => BlocProvider(
+                create: (_) => WorkoutBloc(db, activePlan.plan, progression,
+                    sessionStore, notifications, settings),
+                child: WorkoutSessionScreen(
+                  settings: settings,
+                  exerciseLabel: activePlan.plan.unitNoun,
+                  plan: activePlan.plan,
+                  voice: voice,
+                ),
+              ),
+          '/test': (context) => TestScreen(
+                db: db,
+                plan: activePlan.plan,
+                progression: progression,
+              ),
+        },
+      ),
     );
   }
 }
