@@ -1,35 +1,53 @@
 import 'package:flutter/material.dart';
 import '../../data/database.dart';
-import '../../data/program_repository.dart';
+import '../../data/plan.dart';
+import '../../domain/models/units.dart';
 import '../../services/app_settings.dart';
 import '../../services/export_service.dart';
 import '../../services/notification_service.dart';
+import '../../services/plan_activation_service.dart';
 import '../../services/progression_service.dart';
+import '../../services/reschedule_engine.dart';
 import '../../services/session_store.dart';
+import '../../services/update_service.dart';
+import '../../services/voice_coach.dart';
+import '../plan_picker/plan_picker_screen.dart';
 import '../program/program_screen.dart';
+import '../schedule/schedule_screen.dart';
 import '../widgets/profile_form.dart';
+import '../widgets/update_dialog.dart';
 import 'profile_edit_screen.dart';
 
 /// Spec §3.7: profile, sound/haptics, keep-awake, manual column override,
 /// repeat a week, export, reset program.
 class SettingsScreen extends StatefulWidget {
   final AppDatabase db;
-  final ProgramRepository programRepo;
+  final Plan plan;
+  final ActivePlan activePlan;
+  final PlanActivationService planActivation;
+  final RescheduleEngine rescheduleEngine;
   final AppSettings settings;
   final ProgressionService progression;
   final ExportService exportService;
   final SessionStore sessionStore;
   final NotificationService notifications;
+  final VoiceCoach? voice;
+  final UpdateService? updateService;
 
   const SettingsScreen({
     super.key,
     required this.db,
-    required this.programRepo,
+    required this.plan,
+    required this.activePlan,
+    required this.planActivation,
+    required this.rescheduleEngine,
     required this.settings,
     required this.progression,
     required this.exportService,
     required this.sessionStore,
     required this.notifications,
+    this.voice,
+    this.updateService,
   });
 
   @override
@@ -38,17 +56,37 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   User? _user;
+  PlanState? _planState;
   bool _busy = false;
+  String? _version;
 
   @override
   void initState() {
     super.initState();
     _loadUser();
+    _loadVersion();
+  }
+
+  Future<void> _loadVersion() async {
+    final service = widget.updateService;
+    if (service == null) return;
+    try {
+      final version = await service.currentVersion();
+      if (mounted) setState(() => _version = version);
+    } catch (_) {
+      // Version display is cosmetic; never block Settings on it.
+    }
   }
 
   Future<void> _loadUser() async {
     final user = await widget.db.getUser();
-    if (mounted) setState(() => _user = user);
+    final planState = await widget.db.getActivePlanState();
+    if (mounted) {
+      setState(() {
+        _user = user;
+        _planState = planState;
+      });
+    }
   }
 
   @override
@@ -62,6 +100,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
           final s = widget.settings;
           return ListView(
             children: [
+              const _SectionHeader('Plan'),
+              ListTile(
+                leading: Icon(planKindIcon(widget.plan.kind)),
+                title: Text(widget.plan.name),
+                subtitle: Text(
+                    _planState == null ? 'Not active' : 'Active · ${PlanActivationService.positionLabel(_planState!)}'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.swap_horiz),
+                title: const Text('Switch plan'),
+                subtitle: const Text('Pauses this plan — resume it later where you left off'),
+                trailing: const Icon(Icons.chevron_right),
+                enabled: _user != null && !_busy,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => PlanPickerScreen(
+                      db: widget.db,
+                      activePlan: widget.activePlan,
+                      activation: widget.planActivation,
+                    ),
+                  ),
+                ),
+              ),
+              const Divider(),
               const _SectionHeader('Profile'),
               ListTile(
                 leading: const Icon(Icons.person_outline),
@@ -72,6 +135,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onTap: _editProfile,
               ),
               ListTile(
+                key: const ValueKey('settings-schedule'),
+                leading: const Icon(Icons.event_repeat_outlined),
+                title: const Text('Workout days & time'),
+                subtitle: Text(_scheduleSummary()),
+                trailing: const Icon(Icons.chevron_right),
+                enabled: _user != null && !_busy,
+                onTap: _editSchedule,
+              ),
+              ListTile(
                 leading: const Icon(Icons.menu_book_outlined),
                 title: const Text('View program'),
                 subtitle: const Text('Every week, day and column, plus the test gates'),
@@ -80,10 +152,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   context,
                   MaterialPageRoute(
                     builder: (_) => ProgramScreen(
-                      programRepo: widget.programRepo,
+                      plan: widget.plan,
                       db: widget.db,
-                      initialWeek: (_user?.currentWeek ?? 1).clamp(1, 6),
-                      initialColumn: _user?.currentColumn ?? 1,
+                      initialWeek: (_planState?.currentWeek ?? 1).clamp(1, widget.plan.lastWeek),
+                      initialColumn: _planState?.currentColumn ?? 1,
                     ),
                   ),
                 ),
@@ -109,22 +181,61 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onChanged: s.setKeepAwake,
               ),
               SwitchListTile(
-                title: const Text('Rest-over alert'),
-                subtitle: const Text('Notification when a rest ends while the screen is off'),
-                value: s.restEndAlert,
-                onChanged: s.setRestEndAlert,
+                title: const Text('Timer alerts'),
+                subtitle: const Text('Notification when a rest or a run segment ends while the screen is off'),
+                value: s.timerAlerts,
+                onChanged: s.setTimerAlerts,
+              ),
+              SwitchListTile(
+                key: const ValueKey('settings-voice'),
+                secondary: const Icon(Icons.record_voice_over_outlined),
+                title: const Text('Coach voice'),
+                subtitle: Text(widget.voice?.ready == true
+                    ? '${widget.voice!.label} announces every set, segment and rest'
+                    : 'Voice pack not available in this build'),
+                value: s.voiceAnnouncements,
+                onChanged: widget.voice?.ready == true ? s.setVoiceAnnouncements : null,
+              ),
+              ListTile(
+                key: const ValueKey('settings-voice-preview'),
+                leading: const Icon(Icons.play_circle_outline),
+                title: const Text('Preview the coach voice'),
+                subtitle: const Text('Serie dos de cinco: doce flexiones. Descanso: sesenta segundos.'),
+                enabled: widget.voice?.ready == true && !_busy,
+                onTap: () => widget.voice?.preview(),
+              ),
+              ListTile(
+                key: const ValueKey('settings-units'),
+                title: const Text('Units'),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Distances in km/mi · body weight in kg/lb'),
+                    const SizedBox(height: 8),
+                    SegmentedButton<UnitSystem>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(value: UnitSystem.metric, label: Text('Metric')),
+                        ButtonSegment(value: UnitSystem.imperial, label: Text('Imperial')),
+                      ],
+                      selected: {s.units},
+                      onSelectionChanged: (v) => s.setUnits(v.single),
+                    ),
+                  ],
+                ),
               ),
               const Divider(),
               const _SectionHeader('Program (advanced)'),
-              ListTile(
-                leading: const Icon(Icons.view_column_outlined),
-                title: const Text('Column override'),
-                subtitle: Text(_user == null
-                    ? '—'
-                    : 'Currently Column ${_user!.currentColumn ?? '-'}. Normally set by test results only.'),
-                enabled: _user != null && !_busy,
-                onTap: _overrideColumn,
-              ),
+              if (widget.plan.hasColumns)
+                ListTile(
+                  leading: const Icon(Icons.view_column_outlined),
+                  title: const Text('Column override'),
+                  subtitle: Text(_user == null
+                      ? '—'
+                      : 'Currently Column ${_planState?.currentColumn ?? '-'}. Normally set by test results only.'),
+                  enabled: _user != null && !_busy,
+                  onTap: _overrideColumn,
+                ),
               ListTile(
                 leading: const Icon(Icons.replay),
                 title: const Text('Repeat a week'),
@@ -148,10 +259,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 enabled: !_busy,
                 onTap: _resetProgram,
               ),
+              const Divider(),
+              const _SectionHeader('About'),
+              ListTile(
+                leading: const Icon(Icons.info_outline),
+                title: const Text('Konatus'),
+                subtitle: Text(_version == null ? 'Version —' : 'Version $_version'),
+              ),
+              ListTile(
+                key: const ValueKey('settings-check-updates'),
+                leading: const Icon(Icons.system_update_alt),
+                title: const Text('Check for updates'),
+                subtitle: const Text('Downloads the latest APK from GitHub'),
+                trailing: const Icon(Icons.chevron_right),
+                enabled: _version != null && !_busy && widget.updateService != null,
+                onTap: _checkUpdates,
+              ),
               const SizedBox(height: 24),
               Center(
                 child: Text(
-                  'Program data v${widget.programRepo.program?['version'] ?? '?'} · hundredpushups.com',
+                  'Plan: ${widget.plan.name} · data v${widget.plan.version}'
+                  '${widget.plan.source != null ? ' · ${widget.plan.source}' : ''}',
                   style: theme.textTheme.bodySmall,
                 ),
               ),
@@ -170,10 +298,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (u == null) return '—';
     final parts = <String>[
       if (u.age != null) '${u.age} years',
-      if (u.weightKg != null) '${u.weightKg!.toStringAsFixed(u.weightKg! % 1 == 0 ? 0 : 1)} kg',
-      ProfileData.sexLabel(u.sex),
+      if (u.weightKg != null) formatWeight(u.weightKg!, widget.settings.units),
+      if (u.sex != 'unspecified') ProfileData.sexLabel(u.sex),
     ];
-    return parts.join(' · ');
+    return parts.isEmpty ? 'Optional · add your name, age and weight' : parts.join(' · ');
+  }
+
+  String _scheduleSummary() {
+    final u = _user;
+    if (u == null) return '—';
+    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final days = RescheduleEngine.parseDays(u.daysOfWeek).toList()..sort();
+    return '${days.map((d) => names[d - 1]).join(' · ')} · ${u.timeOfDay}';
+  }
+
+  Future<void> _editSchedule() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ScheduleScreen(
+          db: widget.db,
+          rescheduleEngine: widget.rescheduleEngine,
+          notifications: widget.notifications,
+        ),
+      ),
+    );
+    await _loadUser();
   }
 
   Future<void> _editProfile() async {
@@ -181,13 +331,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (user == null) return;
     final saved = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => ProfileEditScreen(db: widget.db, user: user)),
+      MaterialPageRoute(builder: (_) => ProfileEditScreen(db: widget.db, user: user, units: widget.settings.units)),
     );
     if (saved == true) await _loadUser();
   }
 
   Future<void> _overrideColumn() async {
-    final current = _user?.currentColumn ?? 1;
+    final current = _planState?.currentColumn ?? 1;
+    final nCols = widget.plan.columnCount(_planState?.currentWeek ?? 1);
     final chosen = await showDialog<int>(
       context: context,
       builder: (ctx) => SimpleDialog(
@@ -200,7 +351,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               'Overriding applies from your next workout. Use this if a column feels clearly too easy or too hard.',
             ),
           ),
-          for (var c = 1; c <= 3; c++)
+          for (var c = 1; c <= nCols; c++)
             ListTile(
               leading: Icon(c == current ? Icons.radio_button_checked : Icons.radio_button_off),
               title: Text('Column $c'),
@@ -214,9 +365,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _repeatWeek() async {
-    final user = _user;
-    if (user == null) return;
-    final maxWeek = (user.pendingTest != null ? (user.currentWeek ?? 1) - 1 : (user.currentWeek ?? 1)).clamp(1, 6);
+    final state = _planState;
+    if (state == null) return;
+    final maxWeek = (state.pendingTest != null ? (state.currentWeek ?? 1) - 1 : (state.currentWeek ?? 1))
+        .clamp(1, widget.plan.lastWeek);
     final chosen = await showDialog<int>(
       context: context,
       builder: (ctx) => SimpleDialog(
@@ -237,6 +389,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     if (chosen == null) return;
     await _run(() => widget.progression.repeatWeek(chosen), 'Schedule rebuilt from Week $chosen, Day 1');
+  }
+
+  Future<void> _checkUpdates() async {
+    final service = widget.updateService;
+    if (service == null || _busy) return;
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final info = await service.check();
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (info == null) {
+        messenger.showSnackBar(SnackBar(
+          content: Text('Konatus is up to date${_version == null ? '' : ' (v$_version)'}'),
+        ));
+        return;
+      }
+      await showUpdateDialog(context, service: service, info: info, currentVersion: _version);
+    } on UpdateException catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      messenger.showSnackBar(SnackBar(content: Text('Update check failed: $e')));
+    }
   }
 
   Future<void> _export() async {

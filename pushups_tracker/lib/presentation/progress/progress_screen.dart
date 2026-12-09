@@ -5,33 +5,65 @@ import '../theme/app_theme.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import '../../data/database.dart';
+import '../../data/plan.dart';
+import '../../domain/models/plan_day.dart';
+import '../../domain/models/units.dart';
+import '../widgets/app_settings_scope.dart';
 
+/// Progress tab (spec §4.4): every metric, chart and history row belongs to
+/// one plan at a time — the active plan by default, switchable with the chips
+/// at the top. Strength plans show reps / plus-set history; run plans show
+/// time, distance and sessions per week.
 class ProgressScreen extends StatefulWidget {
   final AppDatabase db;
+
+  /// Plans the user can inspect (the bundled ones).
+  final List<Plan> plans;
+
+  /// Plan shown first (normally the active one).
+  final String initialPlanId;
 
   /// Ticks when the shell wants this tab to reload.
   final Listenable? refresh;
 
-  const ProgressScreen({super.key, required this.db, this.refresh});
+  const ProgressScreen({
+    super.key,
+    required this.db,
+    required this.plans,
+    required this.initialPlanId,
+    this.refresh,
+  });
 
   @override
   State<ProgressScreen> createState() => _ProgressScreenState();
 }
 
 class _ProgressScreenState extends State<ProgressScreen> {
-  int _totalPushups = 0;
+  late String _planId;
+  bool _loaded = false;
+
+  // Strength
+  int _totalReps = 0;
   int _completedWorkouts = 0;
   int _bestSet = 0;
   int _bestTest = 0;
   List<Test> _tests = const [];
   List<PlusSetPoint> _plusSets = const [];
+
+  // Run
+  RunTotals _run = RunTotals.empty;
+
+  // Shared
   List<WorkoutSummary> _workouts = const [];
   List<ScheduledSlot> _slotHistory = const [];
   List<Map<String, dynamic>> _weekly = const [];
 
+  Plan get _plan => widget.plans.firstWhere((p) => p.id == _planId, orElse: () => widget.plans.first);
+
   @override
   void initState() {
     super.initState();
+    _planId = widget.initialPlanId;
     widget.refresh?.addListener(_loadData);
     _loadData();
   }
@@ -42,34 +74,66 @@ class _ProgressScreenState extends State<ProgressScreen> {
     super.dispose();
   }
 
-  Future<void> _loadData() async {
-    final total = await widget.db.getTotalPushups();
-    final completed = await widget.db.getCompletedWorkoutCount();
-    final best = await widget.db.getBestSet();
-    final bestTest = await widget.db.getBestTest();
-    final tests = await widget.db.getAllTests();
-    final plus = await widget.db.getPlusSetHistory();
-    final workouts = await widget.db.getWorkoutSummaries();
-    final slotHistory = await widget.db.getSlotHistory();
-    final weekly = await widget.db.getWeeklyVolume();
-
-    if (!mounted) return;
+  void _selectPlan(String planId) {
+    if (planId == _planId) return;
     setState(() {
-      _totalPushups = total;
-      _completedWorkouts = completed;
-      _bestSet = best;
-      _bestTest = bestTest;
-      _tests = tests;
-      _plusSets = plus;
-      _workouts = workouts;
-      _slotHistory = slotHistory;
-      _weekly = weekly;
+      _planId = planId;
+      _loaded = false;
     });
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    final plan = _plan;
+    final id = plan.id;
+    final db = widget.db;
+    final workouts = await db.getWorkoutSummaries(planId: id);
+    final slotHistory = await db.getSlotHistory(planId: id);
+    final completed = await db.getCompletedWorkoutCount(planId: id);
+
+    if (plan.isStrength) {
+      final total = await db.getTotalPushups(planId: id);
+      final best = await db.getBestSet(planId: id);
+      final bestTest = await db.getBestTest(planId: id);
+      final tests = await db.getAllTests(planId: id);
+      final plus = await db.getPlusSetHistory(planId: id);
+      final weekly = await db.getWeeklyVolume(planId: id);
+      if (!mounted || id != _planId) return;
+      setState(() {
+        _totalReps = total;
+        _completedWorkouts = completed;
+        _bestSet = best;
+        _bestTest = bestTest;
+        _tests = tests;
+        _plusSets = plus;
+        _run = RunTotals.empty;
+        _workouts = workouts;
+        _slotHistory = slotHistory;
+        _weekly = weekly;
+        _loaded = true;
+      });
+    } else {
+      final run = await db.getRunTotals(planId: id);
+      final weekly = await db.getWeeklySessions(planId: id);
+      if (!mounted || id != _planId) return;
+      setState(() {
+        _totalReps = _bestSet = _bestTest = 0;
+        _completedWorkouts = completed;
+        _tests = const [];
+        _plusSets = const [];
+        _run = run;
+        _workouts = workouts;
+        _slotHistory = slotHistory;
+        _weekly = weekly;
+        _loaded = true;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final plan = _plan;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Progress')),
@@ -78,50 +142,148 @@ class _ProgressScreenState extends State<ProgressScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (widget.plans.length > 1) ...[
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final p in widget.plans)
+                    ChoiceChip(
+                      key: ValueKey('progress-plan-${p.id}'),
+                      avatar: Icon(p.isStrength ? Icons.fitness_center : Icons.directions_run, size: 18),
+                      label: Text(p.name),
+                      selected: p.id == _planId,
+                      onSelected: (_) => _selectPlan(p.id),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
             Row(
               children: [
-                _StatCard(label: 'Total Reps', value: '$_totalPushups'),
+                Icon(plan.isStrength ? Icons.fitness_center : Icons.directions_run, color: theme.colorScheme.primary),
                 const SizedBox(width: 8),
-                _StatCard(label: 'Workouts', value: '$_completedWorkouts'),
-                const SizedBox(width: 8),
-                _StatCard(label: 'Best Set', value: '$_bestSet'),
-                const SizedBox(width: 8),
-                _StatCard(label: 'Best Test', value: '$_bestTest'),
+                Expanded(
+                  child: Text(plan.name, key: const ValueKey('progress-plan-name'), style: theme.textTheme.headlineSmall),
+                ),
               ],
             ),
-            const SizedBox(height: 24),
-            Text('Max Reps Over Time', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                _LegendDot(color: theme.colorScheme.primary, label: 'Tests'),
-                const SizedBox(width: 16),
-                _LegendDot(color: theme.colorScheme.secondary, label: 'Best + set per workout'),
-              ],
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 240,
-              child: _tests.isEmpty && _plusSets.isEmpty
-                  ? const Center(child: Text('No test data yet'))
-                  : _MaxRepsChart(tests: _tests, plusSets: _plusSets),
-            ),
-            const SizedBox(height: 24),
-            Text('Reps per Week', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 200,
-              child: _weekly.isEmpty ? const Center(child: Text('No workouts yet')) : _buildWeeklyChart(theme),
-            ),
-            const SizedBox(height: 24),
-            Text('History', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
-            ..._buildTimeline(),
+            const SizedBox(height: 12),
+            if (!_loaded)
+              const Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else ...[
+              ...(plan.isStrength ? _strengthSection(theme, plan) : _runSection(theme)),
+              const SizedBox(height: 24),
+              Text('History', style: theme.textTheme.titleMedium),
+              const SizedBox(height: 8),
+              ..._buildTimeline(plan),
+            ],
           ],
         ),
       ),
     );
   }
+
+  List<Widget> _strengthSection(ThemeData theme, Plan plan) {
+    final noun = plan.unitNoun;
+    return [
+      Row(
+        children: [
+          _StatCard(label: 'Total Reps', value: '$_totalReps'),
+          const SizedBox(width: 8),
+          _StatCard(label: 'Workouts', value: '$_completedWorkouts'),
+          const SizedBox(width: 8),
+          _StatCard(label: 'Best Set', value: '$_bestSet'),
+          const SizedBox(width: 8),
+          _StatCard(label: 'Best Test', value: '$_bestTest'),
+        ],
+      ),
+      const SizedBox(height: 24),
+      Text('Max Reps Over Time', style: theme.textTheme.titleMedium),
+      const SizedBox(height: 4),
+      Wrap(
+        spacing: 16,
+        runSpacing: 4,
+        children: [
+          _LegendDot(color: theme.colorScheme.primary, label: 'Tests'),
+          _LegendDot(color: theme.colorScheme.secondary, label: 'Best + set per workout'),
+        ],
+      ),
+      const SizedBox(height: 8),
+      SizedBox(
+        height: 240,
+        child: _tests.isEmpty && _plusSets.isEmpty
+            ? const Center(child: Text('No test data yet'))
+            : _MaxRepsChart(tests: _tests, plusSets: _plusSets),
+      ),
+      const SizedBox(height: 24),
+      Text('${noun.isEmpty ? 'Reps' : _capitalize(noun)} per Week', style: theme.textTheme.titleMedium),
+      const SizedBox(height: 8),
+      SizedBox(
+        height: 200,
+        child: _weekly.isEmpty ? const Center(child: Text('No workouts yet')) : _buildWeeklyChart(theme),
+      ),
+    ];
+  }
+
+  List<Widget> _runSection(ThemeData theme) {
+    final run = _run;
+    final units = AppSettingsScope.unitsOf(context);
+    final distance = run.plannedMeters == 0
+        ? '—'
+        : '${RunSegmentStep.formatDistanceIn(run.doneMeters, units)} / '
+            '${RunSegmentStep.formatDistanceIn(run.plannedMeters, units)}';
+    return [
+      Row(
+        children: [
+          _StatCard(label: 'Total Time', value: formatRunDuration(run.totalSeconds)),
+          const SizedBox(width: 8),
+          _StatCard(label: 'Distance (done / planned)', value: distance),
+        ],
+      ),
+      const SizedBox(height: 8),
+      Row(
+        children: [
+          _StatCard(label: 'Sessions', value: '${run.sessions}'),
+          const SizedBox(width: 8),
+          _StatCard(label: 'Sessions / Week', value: _sessionsPerWeek()),
+        ],
+      ),
+      const SizedBox(height: 4),
+      Text(
+        'Total time includes distance segments (older runs: timed segments only). Distance is self-reported.',
+        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline),
+      ),
+      const SizedBox(height: 24),
+      Text('Sessions per Week', style: theme.textTheme.titleMedium),
+      const SizedBox(height: 8),
+      SizedBox(
+        height: 200,
+        child: _weekly.isEmpty ? const Center(child: Text('No runs yet')) : _buildWeeklyChart(theme),
+      ),
+    ];
+  }
+
+  /// Average completed sessions per calendar week, from the week of the first
+  /// session to the current week.
+  String _sessionsPerWeek() {
+    final total = _weekly.fold<int>(0, (sum, w) => sum + (w['total'] as int));
+    if (total == 0) return '0';
+    final dates = [
+      for (final w in _workouts)
+        if (w.status == 'completed' && w.date != null) w.date!,
+    ];
+    if (dates.isEmpty) return '$total';
+    final first = dates.reduce((a, b) => a.isBefore(b) ? a : b);
+    final weeks = math.max(1, (DateTime.now().difference(first).inDays ~/ 7) + 1);
+    final avg = total / weeks;
+    return avg == avg.roundToDouble() ? avg.toStringAsFixed(0) : avg.toStringAsFixed(1);
+  }
+
+  static String _capitalize(String s) => s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
 
   Widget _buildWeeklyChart(ThemeData theme) {
     return BarChart(
@@ -162,7 +324,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     );
   }
 
-  List<Widget> _buildTimeline() {
+  List<Widget> _buildTimeline(Plan plan) {
     final items = <_TimelineItem>[
       for (final test in _tests)
         _TimelineItem(
@@ -183,9 +345,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
               color: w.status == 'completed' ? AppColors.of(context).success : AppColors.of(context).warning,
             ),
             title: Text('Week ${w.week} · Day ${w.day + 1}${w.repeatFlag ? ' · repeat' : ''}'),
-            subtitle: Text(w.status == 'completed'
-                ? 'Column ${w.column} · ${w.totalReps} reps'
-                : 'Incomplete — ${w.doneSets}/${w.totalSets} sets · ${w.totalReps} reps'),
+            subtitle: Text(workoutHistoryLine(w, isRun: !plan.isStrength, units: AppSettingsScope.unitsOf(context))),
             trailing: Text(w.date == null ? '' : _formatDate(w.date!)),
           ),
         ),
@@ -224,6 +384,34 @@ class _ProgressScreenState extends State<ProgressScreen> {
   }
 
   String _formatDate(DateTime dt) => DateFormat('d MMM yyyy').format(dt);
+}
+
+/// "1:05:30" / "34:00" style total of [seconds].
+String formatRunDuration(int seconds) {
+  final h = seconds ~/ 3600;
+  final m = (seconds % 3600) ~/ 60;
+  final s = seconds % 60;
+  final mm = m.toString().padLeft(h > 0 ? 2 : 1, '0');
+  return h > 0 ? '$h:$mm:${s.toString().padLeft(2, '0')}' : '$mm:${s.toString().padLeft(2, '0')}';
+}
+
+/// History subtitle of one workout. Run plans count "segments" and show the
+/// recorded total time (timed + distance segments) / distance; strength plans
+/// keep "sets" and reps.
+String workoutHistoryLine(WorkoutSummary w, {required bool isRun, UnitSystem units = UnitSystem.metric}) {
+  if (isRun || w.isRun) {
+    final parts = <String>[
+      if (w.totalSeconds > 0) '${formatRunDuration(w.totalSeconds)} total',
+      if (w.meters > 0) RunSegmentStep.formatDistanceIn(w.meters, units),
+    ];
+    final detail = parts.isEmpty ? '' : ' · ${parts.join(' · ')}';
+    return w.status == 'completed'
+        ? '${w.totalSets} segments$detail'
+        : 'Incomplete — ${w.doneSets}/${w.totalSets} segments$detail';
+  }
+  return w.status == 'completed'
+      ? 'Column ${w.column} · ${w.totalReps} reps'
+      : 'Incomplete — ${w.doneSets}/${w.totalSets} sets · ${w.totalReps} reps';
 }
 
 /// Line of test results over real dates, with each workout's best `+` set as

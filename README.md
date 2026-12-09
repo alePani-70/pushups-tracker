@@ -1,10 +1,12 @@
-# 100 Pushups Tracker
+# Konatus
 
-A Flutter mobile app for the [hundredpushups.com](https://hundredpushups.com) 6-week training program. Offline-first, no account required, with local notifications, rest timer, progress tracking, and charts.
+A Flutter training app for the [hundredpushups.com](https://hundredpushups.com) push-up program, the Fifty Pull-ups plan and Couch to 5K. Offline-first, no account required, with local notifications, a coach voice, progress tracking and in-app updates from GitHub.
 
 ## Features
 
-- **Complete program data** bundled: initial test, 6 weeks × 3 days × 3 columns, 3 exhaustion-test gates, final test
+- **Three bundled plans** as JSON: Hundred Pushups (6 weeks × 3 days × 3 columns, test gates), Fifty Pull-ups and Couch to 5K (12 weeks of walk/jog intervals)
+- **Coach voice**: a calm Spanish voice announces every set and segment start, every rest and the end of the workout — pre-rendered and bundled, so it works offline
+- **In-app updates**: the app checks the latest GitHub release, shows its notes and downloads + opens the Android installer
 - **Smart routing**: test results automatically determine your week/column; repeat weeks when needed
 - **Workout session**: large tap-to-count rep counter, haptic feedback, rest timer with +15s / skip, screen wake-lock
 - **Schedule & notifications**: pick 3 days/week + time; local push notifications for upcoming workouts/tests (no server)
@@ -26,6 +28,8 @@ A Flutter mobile app for the [hundredpushups.com](https://hundredpushups.com) 6-
 | Rest-end alert | `flutter_local_notifications` (scheduled at rest end; no foreground service) |
 | Charts | `fl_chart` |
 | Utilities | `wakelock_plus`, `vibration`, `shared_preferences` (settings + crash-recovery snapshot), `share_plus` (export), `intl` |
+| Coach voice | `just_audio` playing a pre-rendered voice pack (`tool/generate_voice_pack.py`) |
+| Updates | `package_info_plus` + GitHub Releases API + `ota_update` |
 
 ## Project Structure
 
@@ -161,7 +165,11 @@ The Info.plist declares:
 
 ## Program Data
 
-All workout data lives in `assets/program_v1.json`. To modify the program (e.g., different column thresholds), edit the JSON and bump `version`. The app reads this at launch — no code changes needed for data updates.
+Workout content lives in `assets/plans/*.json` (schema v2, one file per plan, listed in `assets/plans/manifest.json`). New plans are content files plus a manifest entry — no code changes. After editing a plan, regenerate the coach voice pack so its new steps get announcements:
+
+```bash
+python3 tool/generate_voice_pack.py --voice dalia
+```
 
 ## Key Implementation Details
 

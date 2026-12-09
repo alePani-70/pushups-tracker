@@ -1,0 +1,2080 @@
+{
+  "version": 2,
+  "id": "couch_to_5k",
+  "name": "Couch to 5K",
+  "description": "A gentle 12-week walk/jog progression to running 5 km nonstop. 3 sessions a week (2 is fine, it just takes longer). Time-based intervals; the last week is by distance.",
+  "kind": "run_intervals",
+  "unit": "seconds",
+  "notes": "Every session starts with a 5-minute brisk walk and ends with a 5-minute easy walk. Jog at a conversational pace: if you can't talk, slow down. Leave at least one rest day between sessions. If a week feels too hard, repeat it before moving on. Sharp joint or muscle pain is not normal tiredness: rest.",
+  "weeks": [
+    {
+      "week": 1,
+      "days": [
+        {
+          "notes": "Jog at a pace where you can still hold a conversation. Short jogs, long walks: the goal this week is just to get moving.",
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "week": 2,
+      "days": [
+        {
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 60,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "week": 3,
+      "days": [
+        {
+          "notes": "Jog intervals double to 2 minutes, with equal walking breaks.",
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "week": 4,
+      "days": [
+        {
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "week": 5,
+      "days": [
+        {
+          "notes": "First longer block: 3-minute jogs.",
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "notes": "5-minute jogs today. Slow down rather than stop.",
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "week": 6,
+      "days": [
+        {
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "notes": "5-minute jogs today. Slow down rather than stop.",
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "week": 7,
+      "days": [
+        {
+          "notes": "Halfway there.",
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 480,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 480,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 480,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 600,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 600,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "jog",
+              "notes": "Final 5-minute jog."
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "week": 8,
+      "days": [
+        {
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 480,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 480,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 480,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 600,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 600,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "jog",
+              "notes": "Final 5-minute jog."
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "week": 9,
+      "days": [
+        {
+          "notes": "Consolidation: long jogs with short walking breaks.",
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 720,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 720,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 900,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 900,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "notes": "Your first continuous run: keep it slow and steady.",
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 1200,
+              "pace": "jog",
+              "notes": "20 minutes of continuous jogging."
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "week": 10,
+      "days": [
+        {
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 720,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 720,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 180,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 900,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 900,
+              "pace": "jog"
+            },
+            {
+              "type": "segment",
+              "durationSec": 120,
+              "pace": "walk"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "notes": "Your first continuous run: keep it slow and steady.",
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 1200,
+              "pace": "jog",
+              "notes": "20 minutes of continuous jogging."
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "week": 11,
+      "days": [
+        {
+          "notes": "Continuous running from here on.",
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 1500,
+              "pace": "jog",
+              "notes": "25 minutes of continuous jogging."
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 1680,
+              "pace": "jog",
+              "notes": "28 minutes of continuous jogging."
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "durationSec": 1800,
+              "pace": "jog",
+              "notes": "30 minutes of continuous jogging."
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "week": 12,
+      "days": [
+        {
+          "notes": "Distance day: no GPS needed. Use a known route or track and tap Done when you have covered the distance.",
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "distanceM": 4000,
+              "pace": "jog",
+              "notes": "4 km of continuous jogging (about 25 min)."
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "notes": "Distance day: no GPS needed. Use a known route or track and tap Done when you have covered the distance.",
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "distanceM": 4500,
+              "pace": "jog",
+              "notes": "4.5 km of continuous jogging (about 28 min)."
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        },
+        {
+          "notes": "Race day: 5 km nonstop at a conversational pace (30–35 min). Enjoy it!",
+          "steps": [
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Warm-up: brisk walk."
+            },
+            {
+              "type": "segment",
+              "distanceM": 5000,
+              "pace": "jog",
+              "notes": "5 km at an easy pace: your first 5K!"
+            },
+            {
+              "type": "segment",
+              "durationSec": 300,
+              "pace": "walk",
+              "notes": "Cool-down: easy walk."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,20 +1,52 @@
 import 'dart:convert';
 
 import '../data/database.dart';
-import '../data/program_repository.dart';
+import '../data/plan.dart';
 import '../domain/routing/routing_engine.dart';
 import 'reschedule_engine.dart';
 
-/// Applies program progression rules to the persisted user position and keeps
-/// the schedule in sync. This is the only place that mutates
-/// `users.currentWeek / currentDay / currentColumn / pendingTest`.
+/// Applies program progression rules to the persisted position of the active
+/// plan and keeps the schedule in sync. This is the only place that mutates
+/// `plan_states.currentWeek / currentDay / currentColumn / pendingTest`
+/// during training (plan activation lives in `PlanActivationService`).
+///
+/// Plan content is resolved per call through [PlanLookup] from the plan id of
+/// the active `plan_states` row, so the same service drives every plan.
 class ProgressionService {
   final AppDatabase _db;
-  final ProgramRepository _program;
-  final RoutingEngine _routing;
+  final PlanLookup _planFor;
   final RescheduleEngine _schedule;
 
-  ProgressionService(this._db, this._program, this._routing, this._schedule);
+  ProgressionService(this._db, this._planFor, this._schedule);
+
+  RoutingEngine _routingFor(String planId) => RoutingEngine(_planFor(planId));
+
+  Future<PlanState> _activeState() async {
+    final state = await _db.getActivePlanState();
+    if (state == null) throw StateError('No active plan');
+    return state;
+  }
+
+  Future<void> _writePosition(
+    PlanState state, {
+    Value<int?>? week,
+    Value<int?>? day,
+    Value<int?>? column,
+    Value<String?>? pendingTest,
+    Value<DateTime?>? completedAt,
+  }) {
+    // An explicit completedAt decides the status (null re-opens a completed plan).
+    final status = completedAt == null ? state.status : (completedAt.value != null ? 'completed' : 'active');
+    return _db.upsertPlanState(PlanStatesCompanion(
+      planId: Value(state.planId),
+      status: Value(status),
+      currentWeek: week ?? const Value.absent(),
+      currentDay: day ?? const Value.absent(),
+      currentColumn: column ?? const Value.absent(),
+      pendingTest: pendingTest ?? const Value.absent(),
+      completedAt: completedAt ?? const Value.absent(),
+    ));
+  }
 
   // ------------------------------------------------------------ workouts
 
@@ -25,45 +57,38 @@ class ProgressionService {
     required int day,
     required int column,
   }) async {
-    final user = await _db.getUser();
-    if (user == null) throw StateError('No user');
+    final state = await _activeState();
+    final plan = _planFor(state.planId);
 
-    final route = _routing.routeWorkoutCompletion(week, day, column);
-    var companion = UsersCompanion(id: Value(user.id));
+    final route = RoutingEngine(plan).routeWorkoutCompletion(week, day, column);
 
     switch (route.action) {
       case 'next_day':
-        companion = companion.copyWith(
-          currentWeek: Value(week),
-          currentDay: Value(route.day!),
-        );
+        await _writePosition(state, week: Value(week), day: Value(route.day!));
         break;
       case 'next_week':
-        companion = companion.copyWith(
-          currentWeek: Value(route.week!),
-          currentDay: const Value(0),
-        );
+        await _writePosition(state, week: Value(route.week!), day: const Value(0));
         break;
       case 'exhaustion_test':
-        companion = companion.copyWith(
-          currentWeek: Value(route.week!),
-          currentDay: const Value(0),
-          pendingTest: Value(route.testId),
-        );
+        await _writePosition(state,
+            week: Value(route.week!), day: const Value(0), pendingTest: Value(route.testId));
         break;
       case 'final_test':
-        companion = companion.copyWith(
-          currentWeek: const Value(7),
-          currentDay: const Value(0),
-          pendingTest: const Value('final'),
-        );
+        await _writePosition(state,
+            week: Value(plan.lastWeek + 1), day: const Value(0), pendingTest: const Value('final'));
+        break;
+      case 'completed':
+        await _writePosition(state,
+            week: Value(plan.lastWeek + 1),
+            day: const Value(0),
+            pendingTest: const Value(null),
+            completedAt: Value(DateTime.now()));
         break;
       default:
         break;
     }
 
-    await _db.updateUser(companion);
-    await _schedule.rebuildSchedule(from: RescheduleEngine.startOfTomorrow());
+    await _schedule.rebuildSchedule(from: RescheduleEngine.startOfTomorrow(), planId: state.planId);
     return route;
   }
 
@@ -76,27 +101,26 @@ class ProgressionService {
 
   // ------------------------------------------------------------ tests
 
-  /// Which exhaustion test is due for this user (`ET1`..`ET3`), or null when
+  /// Which exhaustion test is due for this plan (`ET1`..`ET3`), or null when
   /// none is due. Deliberately strict (spec §7): a test can only be taken
   /// once the preceding week has been completed.
-  String? pendingExhaustionTestId(User user) {
-    final pending = user.pendingTest;
+  String? pendingExhaustionTestId(PlanState state) {
+    final pending = state.pendingTest;
     if (pending != null && pending != 'final') return pending;
     return null;
   }
 
-  Map<String, dynamic>? exhaustionTestData(String testId) {
-    try {
-      return _program.exhaustionTests.firstWhere((t) => t['id'] == testId);
-    } catch (_) {
-      return null;
+  Map<String, dynamic>? exhaustionTestData(String planId, String testId) {
+    for (final t in _planFor(planId).exhaustionTests) {
+      if (t['id'] == testId) return t;
     }
+    return null;
   }
 
-  RoutingResult previewExhaustionRouting(String testId, int result) =>
-      _routing.routeExhaustionTest(testId, result);
+  RoutingResult previewExhaustionRouting(String planId, String testId, int result) =>
+      _routingFor(planId).routeExhaustionTest(testId, result);
 
-  bool finalTestPassed(int result) => _routing.finalTestPassed(result);
+  bool finalTestPassed(String planId, int result) => _routingFor(planId).finalTestPassed(result);
 
   /// Records an exhaustion test, applies its routing, and rebuilds the plan.
   Future<RoutingResult> recordExhaustionTest({
@@ -104,12 +128,12 @@ class ProgressionService {
     required int result,
     int? slotId,
   }) async {
-    final user = await _db.getUser();
-    if (user == null) throw StateError('No user');
+    final state = await _activeState();
 
-    final route = _routing.routeExhaustionTest(testId, result);
+    final route = _routingFor(state.planId).routeExhaustionTest(testId, result);
 
     await _db.insertTest(TestsCompanion(
+      planId: Value(state.planId),
       kind: const Value('exhaustion'),
       scheduledSlotId: Value(slotId),
       result: Value(result),
@@ -124,23 +148,17 @@ class ProgressionService {
     if (slotId != null) await _db.updateSlotStatus(slotId, 'done');
 
     if (route.isRepeat) {
-      await _db.flagRepeatWeek(route.targetWeek!);
-      await _db.updateUser(UsersCompanion(
-        id: Value(user.id),
-        currentWeek: Value(route.targetWeek!),
-        currentDay: const Value(0),
-        pendingTest: const Value(null),
-      ));
+      await _db.flagRepeatWeek(route.targetWeek!, planId: state.planId);
+      await _writePosition(state,
+          week: Value(route.targetWeek!), day: const Value(0), pendingTest: const Value(null));
     } else {
-      await _db.updateUser(UsersCompanion(
-        id: Value(user.id),
-        currentWeek: Value(route.week!),
-        currentDay: const Value(0),
-        currentColumn: Value(route.column!),
-        pendingTest: const Value(null),
-      ));
+      await _writePosition(state,
+          week: Value(route.week!),
+          day: const Value(0),
+          column: Value(route.column!),
+          pendingTest: const Value(null));
     }
-    await _schedule.rebuildSchedule(from: RescheduleEngine.startOfTomorrow());
+    await _schedule.rebuildSchedule(from: RescheduleEngine.startOfTomorrow(), planId: state.planId);
     return route;
   }
 
@@ -148,11 +166,11 @@ class ProgressionService {
   /// case the program is marked complete and all pending slots are removed.
   /// On failure the caller decides via [repeatWeek] or [deferFinalTest].
   Future<bool> recordFinalTest({required int result, int? slotId}) async {
-    final user = await _db.getUser();
-    if (user == null) throw StateError('No user');
+    final state = await _activeState();
 
-    final passed = _routing.finalTestPassed(result);
+    final passed = _routingFor(state.planId).finalTestPassed(result);
     await _db.insertTest(TestsCompanion(
+      planId: Value(state.planId),
       kind: const Value('final'),
       scheduledSlotId: Value(slotId),
       result: Value(result),
@@ -162,12 +180,8 @@ class ProgressionService {
     if (slotId != null) await _db.updateSlotStatus(slotId, 'done');
 
     if (passed) {
-      await _db.updateUser(UsersCompanion(
-        id: Value(user.id),
-        pendingTest: const Value(null),
-        programCompletedAt: Value(DateTime.now()),
-      ));
-      await _schedule.rebuildSchedule(); // clears pending slots + notifications
+      await _writePosition(state, pendingTest: const Value(null), completedAt: Value(DateTime.now()));
+      await _schedule.rebuildSchedule(planId: state.planId); // clears pending slots + notifications
     }
     return passed;
   }
@@ -175,17 +189,15 @@ class ProgressionService {
   /// Restart at Day 1 of [week] with the current column (used after a failed
   /// gate or final test, or when the user chooses to repeat a week).
   Future<void> repeatWeek(int week) async {
-    final user = await _db.getUser();
-    if (user == null) return;
-    await _db.flagRepeatWeek(week);
-    await _db.updateUser(UsersCompanion(
-      id: Value(user.id),
-      currentWeek: Value(week),
-      currentDay: const Value(0),
-      pendingTest: const Value(null),
-      programCompletedAt: const Value(null),
-    ));
-    await _schedule.rebuildSchedule(from: RescheduleEngine.startOfTomorrow());
+    final state = await _db.getActivePlanState();
+    if (state == null) return;
+    await _db.flagRepeatWeek(week, planId: state.planId);
+    await _writePosition(state,
+        week: Value(week),
+        day: const Value(0),
+        pendingTest: const Value(null),
+        completedAt: const Value(null));
+    await _schedule.rebuildSchedule(from: RescheduleEngine.startOfTomorrow(), planId: state.planId);
   }
 
   /// Keep the final test pending and move it to the next slot.
@@ -198,11 +210,10 @@ class ProgressionService {
   /// Manual column override (spec §3.7, advanced). Applies to the next
   /// workout; the schedule itself does not change.
   Future<void> overrideColumn(int column) async {
-    final user = await _db.getUser();
-    if (user == null) return;
-    await _db.updateUser(UsersCompanion(
-      id: Value(user.id),
-      currentColumn: Value(column.clamp(1, 3)),
-    ));
+    final state = await _db.getActivePlanState();
+    if (state == null) return;
+    final nCols = _planFor(state.planId).columnCount(state.currentWeek ?? 1);
+    if (nCols == 0) return; // column-less plan
+    await _writePosition(state, column: Value(column.clamp(1, nCols)));
   }
 }

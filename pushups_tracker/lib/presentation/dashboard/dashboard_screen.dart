@@ -4,31 +4,38 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../data/database.dart';
-import '../../data/program_repository.dart';
-import '../../domain/models/workout_plan.dart';
+import '../../data/plan.dart';
+import '../../domain/models/plan_day.dart';
 import '../../services/reschedule_engine.dart';
 import '../../services/session_store.dart';
+import '../../services/update_service.dart';
 import '../preview/workout_preview_screen.dart';
 import '../program/program_screen.dart';
+import '../progress/progress_screen.dart' show formatRunDuration;
+import '../widgets/app_settings_scope.dart';
+import '../widgets/aurora.dart';
+import '../widgets/update_dialog.dart';
 
 class DashboardScreen extends StatefulWidget {
   final AppDatabase db;
-  final ProgramRepository programRepo;
+  final Plan plan;
   final RescheduleEngine rescheduleEngine;
   final SessionStore sessionStore;
 
   /// Ticks when the shell wants this tab to reload.
   final Listenable? refresh;
   final VoidCallback? onOpenSettings;
+  final UpdateService? updateService;
 
   const DashboardScreen({
     super.key,
     required this.db,
-    required this.programRepo,
+    required this.plan,
     required this.rescheduleEngine,
     required this.sessionStore,
     this.refresh,
     this.onOpenSettings,
+    this.updateService,
   });
 
   @override
@@ -37,15 +44,19 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObserver {
   User? _user;
+  PlanState? _planState;
   List<ScheduledSlot> _pending = const [];
   int _totalPushups = 0;
   int _completedWorkouts = 0;
+  int _planCompletedWorkouts = 0;
   int _bestSet = 0;
+  RunTotals _runTotals = RunTotals.empty;
   Map<String, dynamic>? _interrupted; // SessionStore snapshot
   int? _resumeDone;
   int? _resumeTotal;
   bool _loading = true;
   bool _notificationsRefreshed = false;
+  UpdateInfo? _update;
   DateTime _now = DateTime.now();
   Timer? _clock;
 
@@ -58,6 +69,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
       if (mounted) setState(() => _now = DateTime.now());
     });
     _loadData();
+    _checkForUpdate();
   }
 
   @override
@@ -75,6 +87,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
     if (state == AppLifecycleState.resumed) {
       _notificationsRefreshed = false;
       _loadData();
+      _checkForUpdate();
     }
   }
 
@@ -86,27 +99,35 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
     }
 
     final user = await widget.db.getUser();
+    final planState = await widget.db.getActivePlanState();
     final pending = await widget.db.getPendingSlots(limit: 6);
-    final total = await widget.db.getTotalPushups();
-    final completed = await widget.db.getCompletedWorkoutCount();
-    final best = await widget.db.getBestSet();
+    // Stats belong to the active plan only (never mixed across plans).
+    final planId = widget.plan.id;
+    final total = await widget.db.getTotalPushups(planId: planId);
+    final planCompleted = await widget.db.getCompletedWorkoutCount(planId: planId);
+    final completed = planCompleted;
+    final best = await widget.db.getBestSet(planId: planId);
+    final runTotals = widget.plan.isStrength ? RunTotals.empty : await widget.db.getRunTotals(planId: planId);
     final snapshot = await widget.sessionStore.load();
 
     int? resumeDone;
     int? resumeTotal;
     if (pending.isNotEmpty && pending.first.resumeWorkoutId != null) {
-      final sets = await widget.db.getSetsForWorkout(pending.first.resumeWorkoutId!);
-      resumeTotal = sets.length;
-      resumeDone = sets.where((s) => s.performed != null).length;
+      final steps = await widget.db.getStepsForWorkout(pending.first.resumeWorkoutId!);
+      resumeTotal = steps.length;
+      resumeDone = steps.where((s) => s.performed != null).length;
     }
 
     if (!mounted) return;
     setState(() {
       _user = user;
+      _planState = planState;
       _pending = pending;
       _totalPushups = total;
       _completedWorkouts = completed;
+      _planCompletedWorkouts = planCompleted;
       _bestSet = best;
+      _runTotals = runTotals;
       _interrupted = snapshot;
       _resumeDone = resumeDone;
       _resumeTotal = resumeTotal;
@@ -123,6 +144,38 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
     }
   }
 
+  /// Best-effort check of the project's GitHub releases. A failed or slow
+  /// network never blocks the dashboard; the banner just doesn't appear.
+  Future<void> _checkForUpdate() async {
+    final service = widget.updateService;
+    if (service == null) return;
+    try {
+      final info = await service.check();
+      if (!mounted || info == null) return;
+      if (await service.isDismissed(info.version)) return;
+      if (!mounted) return;
+      setState(() => _update = info);
+    } catch (_) {
+      // Silent: updates are optional, the workout is not.
+    }
+  }
+
+  Future<void> _openUpdate(UpdateInfo info) async {
+    final service = widget.updateService;
+    if (service == null) return;
+    String? current;
+    try {
+      current = await service.currentVersion();
+    } catch (_) {}
+    if (!mounted) return;
+    await showUpdateDialog(context, service: service, info: info, currentVersion: current);
+  }
+
+  Future<void> _dismissUpdate(UpdateInfo info) async {
+    await widget.updateService?.dismiss(info.version);
+    if (mounted) setState(() => _update = null);
+  }
+
   // ------------------------------------------------------------ build
 
   @override
@@ -132,7 +185,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('100 Pushups'),
+        title: Text(widget.plan.name),
         actions: [
           IconButton(
             icon: const Icon(Icons.menu_book_outlined),
@@ -153,26 +206,44 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
             : ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  if (_update != null) ...[
+                    _buildUpdateCard(theme, _update!),
+                    const SizedBox(height: 16),
+                  ],
                   if (_interrupted != null) ...[
                     _buildInterruptedCard(theme),
                     const SizedBox(height: 16),
                   ],
-                  if (user?.programCompletedAt != null) ...[
+                  if (_planState?.status == 'completed') ...[
                     _buildCompletedCard(theme),
                     const SizedBox(height: 16),
                   ],
                   if (user != null) ...[
-                    _buildPositionCard(theme, user),
+                    _buildPositionCard(theme, user, _planState),
                     const SizedBox(height: 16),
                   ],
                   Row(
-                    children: [
-                      _StatCard(label: 'Total Reps', value: '$_totalPushups'),
-                      const SizedBox(width: 12),
-                      _StatCard(label: 'Workouts', value: '$_completedWorkouts'),
-                      const SizedBox(width: 12),
-                      _StatCard(label: 'Best Set', value: '$_bestSet'),
-                    ],
+                    children: widget.plan.isStrength
+                        ? [
+                            _StatCard(label: 'Total Reps', value: '$_totalPushups'),
+                            const SizedBox(width: 12),
+                            _StatCard(label: 'Workouts', value: '$_completedWorkouts'),
+                            const SizedBox(width: 12),
+                            _StatCard(label: 'Best Set', value: '$_bestSet'),
+                          ]
+                        : [
+                            _StatCard(label: 'Total Time', value: formatRunDuration(_runTotals.totalSeconds)),
+                            const SizedBox(width: 12),
+                            _StatCard(label: 'Sessions', value: '${_runTotals.sessions}'),
+                            const SizedBox(width: 12),
+                            _StatCard(
+                              label: 'Distance',
+                              value: _runTotals.doneMeters == 0
+                                  ? '—'
+                                  : RunSegmentStep.formatDistanceIn(
+                                      _runTotals.doneMeters, AppSettingsScope.unitsOf(context)),
+                            ),
+                          ],
                   ),
                   const SizedBox(height: 16),
                   if (_pending.isNotEmpty) ...[
@@ -192,7 +263,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                         title: Text(_slotLabel(slot)),
                         subtitle: Text(plan == null
                             ? _formatDue(slot.dueAt)
-                            : '${_formatDue(slot.dueAt)} · ${plan.summary}'),
+                            : '${_formatDue(slot.dueAt)} · ${plan.shortDescription}'),
                         trailing: plan == null ? null : const Icon(Icons.chevron_right),
                         onTap: plan == null ? null : () => _openPreview(slot, canStart: false),
                       );
@@ -210,6 +281,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
     final day = ws?['day'];
     final setIdx = ws?['currentSetIndex'] as int? ?? 0;
     final sets = ws?['sets'] as List? ?? const [];
+    final isRun = sets.isNotEmpty && sets.every((s) => s is Map && (s['unit'] ?? 'reps') != 'reps');
     return Card(
       color: theme.colorScheme.tertiaryContainer,
       child: Padding(
@@ -220,7 +292,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
             Text('Interrupted workout', style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(
-              'Week $week · Day ${day is int ? day + 1 : '-'} — set ${setIdx + 1} of ${sets.length}',
+              'Week $week · Day ${day is int ? day + 1 : '-'} — ${isRun ? 'segment' : 'set'} ${setIdx + 1} of ${sets.length}',
               style: theme.textTheme.bodyLarge,
             ),
             const SizedBox(height: 12),
@@ -249,35 +321,99 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
   }
 
   Widget _buildCompletedCard(ThemeData theme) {
+    final goal = widget.plan.finalGoal;
     return Card(
       color: theme.colorScheme.primaryContainer,
-      child: const Padding(
-        padding: EdgeInsets.all(16),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
         child: Row(
           children: [
-            Icon(Icons.emoji_events, size: 40),
-            SizedBox(width: 16),
-            Expanded(child: Text('Program complete — 100 pushups reached! 🎉')),
+            const Icon(Icons.emoji_events, size: 40),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(goal == null
+                  ? 'Program complete! 🎉'
+                  : 'Program complete — $goal ${widget.plan.unitNoun} reached! 🎉'),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildPositionCard(ThemeData theme, User user) {
-    final pendingTest = user.pendingTest;
+  Widget _buildUpdateCard(ThemeData theme, UpdateInfo info) {
+    final note = _firstNoteLine(info.notes);
+    return Card(
+      key: const ValueKey('update-banner'),
+      color: theme.colorScheme.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.system_update_alt, color: theme.colorScheme.onSecondaryContainer),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text('Update available · ${info.version}', style: theme.textTheme.titleMedium),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close, size: 20),
+                  tooltip: 'Not now',
+                  onPressed: () => _dismissUpdate(info),
+                ),
+              ],
+            ),
+            if (note != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Text(note, style: theme.textTheme.bodyMedium),
+              ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                FilledButton(
+                  onPressed: () => _openUpdate(info),
+                  child: const Text('UPDATE'),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: () => _openUpdate(info),
+                  child: const Text('WHAT\'S NEW'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// First meaningful line of release notes, with markdown noise stripped.
+  String? _firstNoteLine(String notes) {
+    for (final line in notes.split('\n')) {
+      final cleaned = line.replaceAll(RegExp(r'^[#>\-\*\s]+'), '').trim();
+      if (cleaned.isEmpty) continue;
+      return cleaned.length > 140 ? '${cleaned.substring(0, 140)}…' : cleaned;
+    }
+    return null;
+  }
+
+  Widget _buildPositionCard(ThemeData theme, User user, PlanState? state) {
+    final pendingTest = state?.pendingTest;
     final String position;
     if (pendingTest == 'final') {
-      position = 'Week 6 complete · Final test due';
+      position = 'Week ${widget.plan.lastWeek} complete · Final test due';
     } else if (pendingTest != null) {
-      position = 'Week ${(user.currentWeek ?? 1) - 1} complete · Exhaustion test due';
+      position = 'Week ${(state?.currentWeek ?? 1) - 1} complete · Exhaustion test due';
     } else {
-      position = 'Week ${user.currentWeek ?? '-'} · Day ${user.currentDay != null ? user.currentDay! + 1 : '-'}'
-          ' · Column ${user.currentColumn ?? '-'}';
+      position = 'Week ${state?.currentWeek ?? '-'} · Day ${state?.currentDay != null ? state!.currentDay! + 1 : '-'}'
+          '${widget.plan.hasColumns ? ' · Column ${state?.currentColumn ?? '-'}' : ''}';
     }
 
-    final totalDays = widget.programRepo.totalWorkoutDays;
-    final fraction = totalDays == 0 ? 0.0 : (_completedWorkouts / totalDays).clamp(0.0, 1.0);
+    final totalDays = widget.plan.totalWorkoutDays;
+    final fraction = totalDays == 0 ? 0.0 : (_planCompletedWorkouts / totalDays).clamp(0.0, 1.0);
 
     return Card(
       child: Padding(
@@ -291,9 +427,9 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
             ),
             const SizedBox(height: 8),
             Text(position, style: theme.textTheme.headlineSmall),
-            if (pendingTest == null && user.currentColumn != null)
+            if (pendingTest == null && widget.plan.hasColumns && state?.currentColumn != null)
               Text(
-                'Column ${user.currentColumn}: test result ${widget.programRepo.columnLabel(user.currentWeek ?? 1, user.currentColumn!)}',
+                'Column ${state!.currentColumn}: test result ${widget.plan.columnLabel(state.currentWeek ?? 1, state.currentColumn!)}',
                 style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline),
               ),
             const SizedBox(height: 12),
@@ -312,11 +448,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
     final overdue = slot.dueAt.isBefore(_now);
     final plan = _planFor(slot);
 
-    return Card(
-      color: overdue ? theme.colorScheme.errorContainer : theme.colorScheme.primaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+    final nextUpBody = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -338,12 +470,9 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(plan.summary,
+                      Text(plan.shortDescription,
                           style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-                      Text(
-                        '${plan.columnTitle} · rest ${plan.restSeconds} s · min ${plan.totalMinReps} reps · ~${plan.estimatedMinutes} min',
-                        style: theme.textTheme.bodySmall,
-                      ),
+                      Text(nextUpDetailLine(plan), style: theme.textTheme.bodySmall),
                     ],
                   ),
                 ),
@@ -351,7 +480,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
             ],
             if (isResume && _resumeTotal != null) ...[
               const SizedBox(height: 8),
-              Text('Resume incomplete workout — $_resumeDone of $_resumeTotal sets done',
+              Text(resumeProgressLine(_resumeDone ?? 0, _resumeTotal!, isRun: !widget.plan.isStrength),
                   style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold)),
             ] else if (slot.notes != null) ...[
               const SizedBox(height: 8),
@@ -361,13 +490,14 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
             Row(
               children: [
                 Expanded(
-                  child: FilledButton(
+                  child: GradientButton(
+                    key: const ValueKey('next-up-start'),
                     onPressed: () => _openSlot(slot),
-                    child: Text(isResume
+                    label: isResume
                         ? 'RESUME WORKOUT'
                         : isTest
                             ? 'TAKE TEST'
-                            : 'START WORKOUT'),
+                            : 'START WORKOUT',
                   ),
                 ),
                 if (plan != null) ...[
@@ -386,17 +516,21 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
               ],
             ),
           ],
-        ),
-      ),
-    );
+        );
+    return overdue
+        ? Card(
+            color: theme.colorScheme.errorContainer,
+            child: Padding(padding: const EdgeInsets.all(16), child: nextUpBody),
+          )
+        : GradientBorderCard(child: nextUpBody);
   }
 
-  WorkoutPlan? _planFor(ScheduledSlot slot) {
+  PlanDay? _planFor(ScheduledSlot slot) {
     if (slot.kind != 'workout' || slot.week == null) return null;
-    return widget.programRepo.planFor(
+    return widget.plan.planFor(
       week: slot.week!,
       day: slot.day ?? 0,
-      column: _user?.currentColumn ?? 1,
+      column: _planState?.currentColumn ?? 1,
     );
   }
 
@@ -408,8 +542,8 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
 
     List<int?>? performed;
     if (slot.resumeWorkoutId != null) {
-      final sets = await widget.db.getSetsForWorkout(slot.resumeWorkoutId!);
-      if (sets.length == plan.setCount) performed = sets.map((s) => s.performed).toList();
+      final steps = await widget.db.getStepsForWorkout(slot.resumeWorkoutId!);
+      if (steps.length == plan.stepCount) performed = steps.map((s) => s.performed).toList();
     }
     if (!mounted) return;
 
@@ -433,10 +567,10 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
       context,
       MaterialPageRoute(
         builder: (_) => ProgramScreen(
-          programRepo: widget.programRepo,
+          plan: widget.plan,
           db: widget.db,
-          initialWeek: (_user?.currentWeek ?? 1).clamp(1, 6),
-          initialColumn: _user?.currentColumn ?? 1,
+          initialWeek: (_planState?.currentWeek ?? 1).clamp(1, widget.plan.lastWeek),
+          initialColumn: _planState?.currentColumn ?? 1,
         ),
       ),
     );
@@ -486,9 +620,9 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
         break;
       default:
         await _openRoute('/workout', {
-          'week': slot.week ?? _user?.currentWeek ?? 1,
+          'week': slot.week ?? _planState?.currentWeek ?? 1,
           'day': slot.day ?? 0,
-          'column': _user?.currentColumn ?? 1,
+          'column': _planState?.currentColumn ?? 1,
           'slotId': slot.id,
           'resumeWorkoutId': slot.resumeWorkoutId,
         });
@@ -513,7 +647,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
       case 'exhaustion':
         return 'Exhaustion Test (after Week ${slot.week})';
       case 'final_test':
-        return 'Final Test: 100 Pushups';
+        return 'Final Test: ${widget.plan.finalGoal ?? ''} ${widget.plan.unitNoun}';
       default:
         return 'Workout';
     }
@@ -575,4 +709,15 @@ class _StatCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Resume incomplete workout — 2 of 5 sets done"; run plans count segments.
+String resumeProgressLine(int done, int total, {required bool isRun}) =>
+    'Resume incomplete workout — $done of $total ${isRun ? 'segments' : 'sets'} done';
+
+/// Second line of the Next Up card: column / rest / reps for strength days,
+/// segment count and duration for run days.
+String nextUpDetailLine(PlanDay day) {
+  if (day.isRunDay) return '${day.stepCount} segments · ~${day.estimatedMinutes} min';
+  return '${day.columnTitle} · rest ${day.restSeconds} s · min ${day.totalMinReps} reps · ~${day.estimatedMinutes} min';
 }

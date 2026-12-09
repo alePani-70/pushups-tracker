@@ -1,0 +1,16 @@
+{
+  "plans": [
+    {
+      "id": "pushups_100",
+      "file": "pushups_100.json"
+    },
+    {
+      "id": "pullups_50",
+      "file": "pullups_50.json"
+    },
+    {
+      "id": "couch_to_5k",
+      "file": "couch_to_5k.json"
+    }
+  ]
+}

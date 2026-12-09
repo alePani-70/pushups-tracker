@@ -1,31 +1,15 @@
-import 'dart:convert';
-import 'dart:io';
-
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pushups_tracker/data/program_repository.dart';
+import 'package:pushups_tracker/data/plan.dart';
 import 'package:pushups_tracker/domain/routing/routing_engine.dart';
 
-/// Loads the real program asset into a ProgramRepository without a Flutter
-/// engine, by answering rootBundle requests from the file system.
-Future<ProgramRepository> loadProgram() async {
-  TestWidgetsFlutterBinding.ensureInitialized();
-  final bytes = File('assets/program_v1.json').readAsBytesSync();
-  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMessageHandler(
-    'flutter/assets',
-    (message) async => ByteData.view(Uint8List.fromList(bytes).buffer),
-  );
-  final repo = ProgramRepository();
-  await repo.load();
-  return repo;
-}
+import 'helpers.dart';
 
 void main() {
   late RoutingEngine engine;
-  late ProgramRepository program;
+  late Plan program;
 
   setUpAll(() async {
-    program = await loadProgram();
+    program = await loadPushupsPlan();
     engine = RoutingEngine(program);
   });
 
@@ -38,13 +22,13 @@ void main() {
       }
     });
 
-    test('plus set is always the last set of a day', () {
+    test('plus set is always the last step of a day', () {
       for (final w in program.weeks) {
         for (final d in (w['days'] as List).cast<Map<String, dynamic>>()) {
-          final isPlus = (d['isPlus'] as List).cast<bool>();
-          expect(isPlus.last, isTrue);
-          expect(isPlus.where((p) => p).length, 1);
-          expect((d['sets'] as List).length, isPlus.length);
+          final steps = (d['steps'] as List).cast<Map<String, dynamic>>();
+          expect(steps.last['isPlus'], isTrue);
+          expect(steps.where((s) => s['isPlus'] == true).length, 1);
+          expect(steps.every((s) => s['type'] == 'set'), isTrue);
         }
       }
     });
@@ -139,10 +123,9 @@ void main() {
       expect(engine.routeWorkoutCompletion(6, 2, 1).action, 'final_test');
     });
 
-    test('routing json in the asset is well-formed', () {
-      final raw = json.decode(File('assets/program_v1.json').readAsStringSync()) as Map<String, dynamic>;
-      expect(raw['version'], 1);
-      expect((raw['exhaustionTests'] as List).length, 3);
+    test('plan data is well-formed', () {
+      expect(program.version, 2);
+      expect(program.exhaustionTests.length, 3);
     });
   });
 }

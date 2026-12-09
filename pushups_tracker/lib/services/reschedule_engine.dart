@@ -1,7 +1,8 @@
 import 'dart:convert';
 
 import '../data/database.dart';
-import '../data/program_repository.dart';
+import '../data/plan.dart';
+import '../domain/models/units.dart';
 import 'notification_service.dart';
 
 /// Optional annotation attached to the first regenerated slot that matches
@@ -16,14 +17,18 @@ class SlotNote {
 
 /// Owns the user's calendar of slots.
 ///
-/// The user's *position* (`users.currentWeek/currentDay/pendingTest`) is the
-/// source of truth. [rebuildSchedule] regenerates every pending slot from that
-/// position, so missed or incomplete work automatically shifts the whole plan
-/// (spec §10.2 rule 3) without ever producing duplicate slots.
+/// The active plan's *position* (`plan_states.currentWeek/currentDay/pendingTest`)
+/// is the source of truth. [rebuildSchedule] regenerates every pending slot of
+/// the active plan from that position, so missed or incomplete work
+/// automatically shifts the whole plan (spec §10.2 rule 3) without ever
+/// producing duplicate slots.
 class RescheduleEngine {
   final AppDatabase _db;
   final NotificationService _notifications;
-  final ProgramRepository _program;
+  final PlanLookup _planFor;
+
+  /// Unit system of reminder texts (distances); metric when not given.
+  final UnitSystem Function() _units;
 
   /// A pending slot becomes "missed" this long after its due time.
   static const Duration grace = Duration(hours: 12);
@@ -35,7 +40,8 @@ class RescheduleEngine {
   /// Hour of the evening reminder on the day before a slot.
   static const int dayBeforeHour = 20;
 
-  RescheduleEngine(this._db, this._notifications, this._program);
+  RescheduleEngine(this._db, this._notifications, this._planFor, {UnitSystem Function()? units})
+      : _units = units ?? (() => UnitSystem.metric);
 
   // ------------------------------------------------------------ helpers
 
@@ -97,15 +103,21 @@ class RescheduleEngine {
   /// Order of generated slots:
   /// 1. backlog: one resume slot per incomplete workout (oldest first)
   /// 2. the pending test, if one is due
-  /// 3. remaining workout days, with exhaustion-test slots after Week 2/4/5
-  /// 4. the final test after Week 6
-  Future<void> rebuildSchedule({DateTime? from, SlotNote? note}) async {
+  /// 3. remaining workout days, with exhaustion-test slots after the weeks
+  ///    the plan gates (2/4/5 for the bundled strength plans)
+  /// 4. the final test after the plan's last week (if the plan has one)
+  ///
+  /// [planId] targets a specific plan (needed right after it completes, when
+  /// it is no longer the active row); default: the active plan.
+  Future<void> rebuildSchedule({DateTime? from, SlotNote? note, String? planId}) async {
     final user = await _db.getUser();
-    if (user == null) return;
+    final state = planId != null ? await _db.getPlanState(planId) : await _db.getActivePlanState();
+    if (user == null || state == null) return;
 
-    await _db.clearPendingSlots();
+    await _db.clearPendingSlots(planId: state.planId);
+    final plan = _planFor(state.planId);
 
-    if (user.programCompletedAt != null) {
+    if (state.status == 'completed') {
       await _notifications.cancelAll();
       return;
     }
@@ -130,9 +142,10 @@ class RescheduleEngine {
 
     // 1. Backlog — incomplete workouts come first.
     final backlogKeys = <String>{};
-    for (final w in await _db.getIncompleteWorkouts()) {
+    for (final w in await _db.getIncompleteWorkouts(planId: state.planId)) {
       if (idx >= slots.length) break;
       await _db.insertSlot(ScheduledSlotsCompanion(
+        planId: Value(state.planId),
         dueAt: Value(slots[idx++]),
         week: Value(w.week),
         day: Value(w.day),
@@ -144,15 +157,16 @@ class RescheduleEngine {
       backlogKeys.add('${w.week}:${w.day}');
     }
 
-    var week = user.currentWeek ?? 1;
-    var day = user.currentDay ?? 0;
+    var week = state.currentWeek ?? 1;
+    var day = state.currentDay ?? 0;
 
     // 2. Pending test.
-    final pendingTest = user.pendingTest;
+    final pendingTest = state.pendingTest;
     if (pendingTest != null && idx < slots.length) {
       final isFinal = pendingTest == 'final';
       final testWeek = week - 1;
       await _db.insertSlot(ScheduledSlotsCompanion(
+        planId: Value(state.planId),
         dueAt: Value(slots[idx++]),
         week: Value(testWeek),
         kind: Value(isFinal ? 'final_test' : 'exhaustion'),
@@ -162,12 +176,13 @@ class RescheduleEngine {
     }
 
     // 3. Workout days.
-    while (week <= 6 && idx < slots.length) {
-      final weekData = _program.getWeek(week);
+    while (week <= plan.lastWeek && idx < slots.length) {
+      final weekData = plan.getWeek(week);
       final daysInWeek = weekData == null ? 3 : (weekData['days'] as List).length;
 
       if (!backlogKeys.contains('$week:$day')) {
         await _db.insertSlot(ScheduledSlotsCompanion(
+          planId: Value(state.planId),
           dueAt: Value(slots[idx++]),
           week: Value(week),
           day: Value(day),
@@ -178,8 +193,9 @@ class RescheduleEngine {
       }
 
       final isLastDay = day >= daysInWeek - 1;
-      if (isLastDay && _program.getExhaustionTestAfterWeek(week) != null && idx < slots.length) {
+      if (isLastDay && plan.getExhaustionTestAfterWeek(week) != null && idx < slots.length) {
         await _db.insertSlot(ScheduledSlotsCompanion(
+          planId: Value(state.planId),
           dueAt: Value(slots[idx++]),
           week: Value(week),
           kind: const Value('exhaustion'),
@@ -196,13 +212,14 @@ class RescheduleEngine {
     }
 
     // 4. Final test (unless it is already the pending test emitted above).
-    if (week > 6 && pendingTest != 'final' && idx < slots.length) {
+    if (week > plan.lastWeek && plan.finalTest != null && pendingTest != 'final' && idx < slots.length) {
       await _db.insertSlot(ScheduledSlotsCompanion(
+        planId: Value(state.planId),
         dueAt: Value(slots[idx++]),
-        week: const Value(6),
+        week: Value(plan.lastWeek),
         kind: const Value('final_test'),
         status: const Value('pending'),
-        notes: noteFor('final_test', 6, null),
+        notes: noteFor('final_test', plan.lastWeek, null),
       ));
     }
 
@@ -270,9 +287,10 @@ class RescheduleEngine {
 
     final now = DateTime.now();
     final pending = (await _db.getPendingSlots()).where((s) => s.dueAt.isAfter(now)).take(maxNotifications);
+    final column = (await _db.getActivePlanState())?.currentColumn ?? 1;
 
     for (final slot in pending) {
-      final (title, body) = _reminderText(slot, u.currentColumn ?? 1);
+      final (title, body) = _reminderText(slot, column, _planFor(slot.planId));
       await _notifications.scheduleWorkoutReminder(
         id: slot.id,
         scheduledDate: slot.dueAt,
@@ -297,20 +315,20 @@ class RescheduleEngine {
   }
 
   /// Spec §5 content example: "Workout due: Week 3 · Day 2 — 14 minutes estimated."
-  (String, String) _reminderText(ScheduledSlot slot, int column) {
+  (String, String) _reminderText(ScheduledSlot slot, int column, Plan program) {
     switch (slot.kind) {
       case 'workout':
         final plan = slot.week == null
             ? null
-            : _program.planFor(week: slot.week!, day: slot.day ?? 0, column: column);
-        final detail = plan == null ? 'tap to start' : '${plan.summary} · ~${plan.estimatedMinutes} min';
+            : program.planFor(week: slot.week!, day: slot.day ?? 0, column: column);
+        final detail = plan == null ? 'tap to start' : '${plan.summaryIn(_units())} · ~${plan.estimatedMinutes} min';
         return ('💪 Workout due', '${_slotTitle(slot)} — $detail');
       case 'exhaustion':
         return ('📊 Exhaustion test due', 'It decides your column for Week ${(slot.week ?? 0) + 1}');
       case 'final_test':
-        return ('🏆 Final test!', 'Time for 100 pushups. You got this!');
+        return ('🏆 Final test!', 'Time for ${program.finalGoal ?? ''} ${program.unitNoun}. You got this!');
       default:
-        return ('Pushups reminder', 'Your workout is waiting');
+        return ('${program.name} reminder', 'Your workout is waiting');
     }
   }
 

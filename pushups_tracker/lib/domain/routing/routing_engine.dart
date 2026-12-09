@@ -1,4 +1,4 @@
-import '../../data/program_repository.dart';
+import '../../data/plan.dart';
 
 /// Outcome of a routing decision.
 ///
@@ -8,7 +8,8 @@ import '../../data/program_repository.dart';
 /// - `next_day`        → same week, `day` is the next 0-based day
 /// - `next_week`       → `week` is the next week, day 0, same column
 /// - `exhaustion_test` → week finished; `testId` must be taken before `week`
-/// - `final_test`      → Week 6 finished; final test due
+/// - `final_test`      → last week finished; final test due
+/// - `completed`       → last week finished on a plan without a final test
 class RoutingResult {
   final String action;
   final int? week;
@@ -31,12 +32,27 @@ class RoutingResult {
   bool get isRepeat => action == 'repeat';
 }
 
+/// Plan routing. Works off one [Plan] accessor (never the repository), so the
+/// same rules drive every plan: strength plans route through columns and
+/// tests from their own JSON tables; column-less plans simply advance
+/// day → week → completed.
 class RoutingEngine {
-  final ProgramRepository _program;
+  final Plan _program;
 
   RoutingEngine(this._program);
 
+  Plan get plan => _program;
+
   RoutingResult routeInitialTest(int result) {
+    if (_program.initialTest == null) {
+      final week = _program.firstWeek;
+      return RoutingResult(
+        action: 'advance',
+        week: week,
+        day: 0,
+        message: 'Start at Week $week, Day 1',
+      );
+    }
     final route = _program.routeInitialTest(result);
     return RoutingResult(
       action: 'advance',
@@ -67,7 +83,7 @@ class RoutingEngine {
 
   /// Whether a final-test result passes the program goal.
   bool finalTestPassed(int result) {
-    final goal = _program.finalTest?['goal'] as int? ?? 100;
+    final goal = _program.finalGoal ?? 100;
     return result >= goal;
   }
 
@@ -103,10 +119,18 @@ class RoutingEngine {
       );
     }
 
-    if (currentWeek >= 6) {
-      return const RoutingResult(
+    if (currentWeek >= _program.lastWeek) {
+      final goal = _program.finalGoal;
+      if (_program.finalTest == null || goal == null) {
+        return RoutingResult(
+          action: 'completed',
+          message: 'Week $currentWeek complete — ${_program.name} finished!',
+        );
+      }
+      return RoutingResult(
         action: 'final_test',
-        message: 'Week 6 complete! Rest 1–2 days, then take the final 100-pushup test.',
+        message: 'Week $currentWeek complete! Rest 1–2 days, then take the final test: '
+            '$goal ${_program.unitNoun}.',
       );
     }
 

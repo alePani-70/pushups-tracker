@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../data/database.dart';
-import '../../data/program_repository.dart';
+import '../../data/plan.dart';
 import '../../services/progression_service.dart';
 import '../widgets/rep_counter.dart';
 
@@ -10,13 +10,13 @@ import '../widgets/rep_counter.dart';
 /// Pops with `true` once a result has been recorded.
 class TestScreen extends StatefulWidget {
   final AppDatabase db;
-  final ProgramRepository programRepo;
+  final Plan plan;
   final ProgressionService progression;
 
   const TestScreen({
     super.key,
     required this.db,
-    required this.programRepo,
+    required this.plan,
     required this.progression,
   });
 
@@ -46,14 +46,14 @@ class _TestScreenState extends State<TestScreen> {
   }
 
   Future<void> _resolveTestId() async {
-    final user = await widget.db.getUser();
-    final id = user == null ? null : widget.progression.pendingExhaustionTestId(user);
+    final state = await widget.db.getActivePlanState();
+    final id = state == null ? null : widget.progression.pendingExhaustionTestId(state);
 
     // Spec §8: results map best within the test window after the week ends.
     String? hint;
     if (id != null) {
-      final windowDays = widget.progression.exhaustionTestData(id)?['windowDays'] as int? ?? 2;
-      final lastWorkout = await widget.db.getLastCompletedWorkoutDate();
+      final windowDays = widget.progression.exhaustionTestData(widget.plan.id, id)?['windowDays'] as int? ?? 2;
+      final lastWorkout = await widget.db.getLastCompletedWorkoutDate(planId: widget.plan.id);
       if (lastWorkout != null) {
         final daysSince = DateTime.now().difference(lastWorkout).inDays;
         if (daysSince > windowDays) {
@@ -73,15 +73,17 @@ class _TestScreenState extends State<TestScreen> {
 
   bool get _isFinal => _kind == 'final';
 
+  String get _noun => widget.plan.unitNoun;
+
   String get _instruction {
     if (_isFinal) {
-      final ft = widget.programRepo.finalTest;
-      return '${ft?['instruction'] ?? 'Perform as many good-form pushups as you can.'}\n\n'
+      final ft = widget.plan.finalTest;
+      return '${ft?['instruction'] ?? 'Perform as many good-form $_noun as you can.'}\n\n'
           '${ft?['advice'] ?? ''}';
     }
-    final data = _testId == null ? null : widget.progression.exhaustionTestData(_testId!);
+    final data = _testId == null ? null : widget.progression.exhaustionTestData(widget.plan.id, _testId!);
     return data?['instruction'] as String? ??
-        'Perform as many good-form pushups as you can. Stop when you physically cannot do another rep.';
+        'Perform as many good-form $_noun as you can. Stop when you physically cannot do another rep.';
   }
 
   @override
@@ -117,8 +119,9 @@ class _TestScreenState extends State<TestScreen> {
                         ],
                         Expanded(
                           child: RepCounter(
-                            title: _isFinal ? '100 Pushups' : 'Max Reps',
+                            title: _isFinal ? '${widget.plan.finalGoal ?? ''} ${_noun[0].toUpperCase()}${_noun.substring(1)}'.trim() : 'Max Reps',
                             instruction: _instruction,
+                            unitLabel: _noun,
                             enabled: !_busy,
                             onFinish: _onFinish,
                           ),
@@ -142,12 +145,12 @@ class _TestScreenState extends State<TestScreen> {
   // ------------------------------------------------------------ exhaustion
 
   Future<void> _handleExhaustion(int result) async {
-    final route = widget.progression.previewExhaustionRouting(_testId!, result);
+    final route = widget.progression.previewExhaustionRouting(widget.plan.id, _testId!, result);
     final confirmed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title: Text('Result: $result pushups'),
+        title: Text('Result: $result $_noun'),
         content: Text(route.message ?? ''),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('RETAKE')),
@@ -189,7 +192,7 @@ class _TestScreenState extends State<TestScreen> {
         barrierDismissible: false,
         builder: (ctx) => AlertDialog(
           title: const Text('🏆 You did it!'),
-          content: Text('$result consecutive good-form pushups. Program complete!'),
+          content: Text('$result consecutive good-form $_noun. Program complete!'),
           actions: [
             FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('AWESOME')),
           ],
@@ -199,8 +202,9 @@ class _TestScreenState extends State<TestScreen> {
       return;
     }
 
-    final goal = widget.programRepo.finalTest?['goal'] ?? 100;
-    final onFail = widget.programRepo.finalTest?['onFail'] as String? ?? 'Repeat Week 5 or 6, then retest.';
+    final goal = widget.plan.finalGoal ?? 100;
+    final last = widget.plan.lastWeek;
+    final onFail = widget.plan.finalTest?['onFail'] as String? ?? 'Repeat Week ${last - 1} or $last, then retest.';
     final choice = await showDialog<String>(
       context: context,
       barrierDismissible: false,
@@ -209,19 +213,19 @@ class _TestScreenState extends State<TestScreen> {
         content: Text("$onFail\n\nYou're closer than you think."),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, 'retest'), child: const Text('RETEST LATER')),
-          TextButton(onPressed: () => Navigator.pop(ctx, 'w5'), child: const Text('REPEAT WEEK 5')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, 'w6'), child: const Text('REPEAT WEEK 6')),
+          TextButton(onPressed: () => Navigator.pop(ctx, 'prev'), child: Text('REPEAT WEEK ${last - 1}')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, 'last'), child: Text('REPEAT WEEK $last')),
         ],
       ),
     );
     if (!mounted) return;
 
     switch (choice) {
-      case 'w5':
-        await widget.progression.repeatWeek(5);
+      case 'prev':
+        await widget.progression.repeatWeek(last - 1);
         break;
-      case 'w6':
-        await widget.progression.repeatWeek(6);
+      case 'last':
+        await widget.progression.repeatWeek(last);
         break;
       default:
         await widget.progression.deferFinalTest();

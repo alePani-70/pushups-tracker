@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import '../../data/database.dart';
-import '../../data/program_repository.dart';
+import '../../data/plan.dart';
 import '../../services/app_settings.dart';
 import '../../services/export_service.dart';
 import '../../services/notification_service.dart';
+import '../../services/plan_activation_service.dart';
 import '../../services/progression_service.dart';
 import '../../services/reschedule_engine.dart';
 import '../../services/session_store.dart';
+import '../../services/update_service.dart';
+import '../../services/voice_coach.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../progress/progress_screen.dart';
 import '../schedule/schedule_screen.dart';
@@ -17,24 +20,32 @@ import '../settings/settings_screen.dart';
 /// reload its data without being rebuilt from scratch.
 class HomeShell extends StatefulWidget {
   final AppDatabase db;
-  final ProgramRepository programRepo;
+  final Plan plan;
+  final ActivePlan activePlan;
+  final PlanActivationService planActivation;
   final RescheduleEngine rescheduleEngine;
   final ProgressionService progression;
   final NotificationService notifications;
   final SessionStore sessionStore;
   final AppSettings settings;
   final ExportService exportService;
+  final VoiceCoach? voice;
+  final UpdateService? updateService;
 
   const HomeShell({
     super.key,
     required this.db,
-    required this.programRepo,
+    required this.plan,
+    required this.activePlan,
+    required this.planActivation,
     required this.rescheduleEngine,
     required this.progression,
     required this.notifications,
     required this.sessionStore,
     required this.settings,
     required this.exportService,
+    this.voice,
+    this.updateService,
   });
 
   @override
@@ -63,12 +74,17 @@ class _HomeShellState extends State<HomeShell> {
       MaterialPageRoute(
         builder: (_) => SettingsScreen(
           db: widget.db,
-          programRepo: widget.programRepo,
+          plan: widget.plan,
+          activePlan: widget.activePlan,
+          planActivation: widget.planActivation,
+          rescheduleEngine: widget.rescheduleEngine,
           settings: widget.settings,
           progression: widget.progression,
           exportService: widget.exportService,
           sessionStore: widget.sessionStore,
           notifications: widget.notifications,
+          voice: widget.voice,
+          updateService: widget.updateService,
         ),
       ),
     );
@@ -83,13 +99,19 @@ class _HomeShellState extends State<HomeShell> {
         children: [
           DashboardScreen(
             db: widget.db,
-            programRepo: widget.programRepo,
+            plan: widget.plan,
             rescheduleEngine: widget.rescheduleEngine,
             sessionStore: widget.sessionStore,
             refresh: _refresh,
             onOpenSettings: _openSettings,
+            updateService: widget.updateService,
           ),
-          ProgressScreen(db: widget.db, refresh: _refresh),
+          ProgressScreen(
+            db: widget.db,
+            plans: widget.activePlan.all,
+            initialPlanId: widget.plan.id,
+            refresh: _refresh,
+          ),
           ScheduleScreen(
             db: widget.db,
             rescheduleEngine: widget.rescheduleEngine,

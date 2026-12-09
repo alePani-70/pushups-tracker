@@ -11,6 +11,10 @@ class NotificationService {
   /// Reserved id for the single "rest is over" alert.
   static const int restEndId = 900001;
 
+  /// Run-mode segment-end alerts use `segmentEndIdBase + stepIndex`.
+  static const int segmentEndIdBase = 900100;
+  static const int maxSegmentAlerts = 200;
+
   /// Day-before reminders use `dayBeforeIdBase + slot.id`.
   static const int dayBeforeIdBase = 1000000;
 
@@ -98,6 +102,24 @@ class NotificationService {
       );
 
   Future<void> cancelRestEnd() => _plugin.cancel(restEndId);
+
+  /// Alert at the end of the run segment at [stepIndex] (screen-off cue).
+  Future<void> scheduleSegmentEnd({required int stepIndex, required DateTime at, required String body}) =>
+      _schedule(
+        id: segmentEndIdBase + stepIndex,
+        at: at,
+        title: '⏱ Segment over',
+        body: body,
+        details: _restDetails,
+        payload: 'segment_end',
+      );
+
+  /// Cancels the segment-end alerts of steps `0..count-1`.
+  Future<void> cancelSegmentEnds(int count) async {
+    for (var i = 0; i < count && i < maxSegmentAlerts; i++) {
+      await _plugin.cancel(segmentEndIdBase + i);
+    }
+  }
 
   Future<void> _schedule({
     required int id,

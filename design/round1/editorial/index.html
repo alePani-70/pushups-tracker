@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>pushups-tracker — Editorial — round 1</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1700px;height:1400px;overflow:hidden}
+body{background:#D7D3CA;font-family:-apple-system,"SF Pro Text","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;padding:22px 32px;color:#1A1C1E}
+.row{display:flex;gap:35px;align-items:flex-start}
+.row+.row{margin-top:16px}
+.cell{display:flex;flex-direction:column}
+.cap{margin-top:9px;font-size:13px;line-height:17px;font-weight:600;color:#33322F;white-space:nowrap}
+.cap b{color:#8C5410;margin-right:6px;font-variant-numeric:tabular-nums}
+.cap span{color:#6A6760;font-weight:500}
+.phone{zoom:.74;padding:7px;background:#060606;border-radius:57px;box-shadow:inset 0 0 0 1.5px #3a3a3a,0 24px 48px -24px rgba(40,30,10,.55)}
+.screen{width:390px;height:844px;border-radius:50px;overflow:hidden;position:relative;background:var(--surface);color:var(--onSurface)}
+.dark{--surface:#101112;--scLow:#141517;--sc:#17181A;--scHigh:#1A1C1E;--scHighest:#222427;--onSurface:#E8E6E1;--onSurfaceVariant:#A29F98;--outline:#5E5C57;--outlineVariant:#2C2D2F;--primary:#2FBFA6;--onPrimary:#00382F;--primaryContainer:#0E3A33;--onPrimaryContainer:#A3F2E1;--secondary:#E6A85C;--secondaryContainer:#47331A;--tertiary:#CEC8BB;--error:#F08A7C;--walk:#3A3C3F}
+.light{--surface:#FBFAF7;--scLow:#F6F4EF;--sc:#F1EEE8;--scHigh:#EBE8E1;--scHighest:#E4E0D8;--onSurface:#1A1C1E;--onSurfaceVariant:#5D5A54;--outline:#8B877F;--outlineVariant:#DDD9CF;--primary:#0B7A69;--onPrimary:#FFFFFF;--primaryContainer:#CFEFE7;--onPrimaryContainer:#00382F;--secondary:#9A5A10;--secondaryContainer:#F6E2C4;--tertiary:#5F5A50;--error:#B3382B;--walk:#D6D1C6}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.i.s{width:20px;height:20px}.i.xs{width:17px;height:17px}
+/* status bar */
+.sb{height:44px;display:flex;align-items:center;gap:6px;padding:4px 30px 0;font-size:15px;font-weight:600;position:relative}
+.sb .d{color:var(--onSurfaceVariant);font-weight:500;margin-left:6px}
+.sb .cam{position:absolute;left:50%;top:14px;width:15px;height:15px;margin-left:-7.5px;border-radius:50%;background:#000;box-shadow:0 0 0 1.5px #1e1e1e}
+.sb .sp{flex:1}.sb .i{width:17px;height:17px}
+.bat{width:25px;height:12px;border:1.5px solid currentColor;border-radius:4px;padding:1.5px;margin-left:2px}
+.bat i{display:block;height:100%;width:71%;background:currentColor;border-radius:1.5px}
+.sb .pct{font-size:13px}
+.gb{position:absolute;bottom:8px;left:50%;width:128px;height:5px;margin-left:-64px;border-radius:3px;background:var(--onSurface);opacity:.6;z-index:5}
+/* type */
+.pad{padding-left:24px;padding-right:24px}
+.micro{font-size:13px;line-height:16px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--onSurfaceVariant)}
+.acc{color:var(--primary)!important}.amb{color:var(--secondary)!important}.var{color:var(--onSurfaceVariant)}
+.display{font-size:32px;line-height:36px;font-weight:750;letter-spacing:-.03em}
+.h26{font-size:26px;line-height:30px;font-weight:750;letter-spacing:-.025em}
+.t16{font-size:16px;line-height:22px;font-weight:600;letter-spacing:-.005em}
+.b15{font-size:15px;line-height:22px}
+.s13{font-size:13px;line-height:18px}
+.num{font-variant-numeric:tabular-nums}
+.big{font-size:34px;line-height:36px;font-weight:750;letter-spacing:-.03em;color:var(--secondary);font-variant-numeric:tabular-nums}
+.u{font-size:15px;color:var(--onSurfaceVariant);margin-left:6px}
+/* bits */
+.ib{width:44px;height:44px;border-radius:22px;display:flex;align-items:center;justify-content:center;color:var(--onSurface)}
+.ib.out{border:1px solid var(--outlineVariant)}
+.appbar{height:52px;display:flex;align-items:center;padding:0 12px;gap:2px}
+.appbar .sp{flex:1}
+.btn{height:52px;border-radius:12px;background:var(--primary);color:var(--onPrimary);font-size:16px;font-weight:650;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;letter-spacing:-.005em}
+.btn.dis{background:color-mix(in srgb,var(--onSurface) 10%,transparent);color:color-mix(in srgb,var(--onSurface) 40%,transparent)}
+.tbtn{font-size:15px;font-weight:650;color:var(--primary);padding:10px 12px}
+.strip{display:flex;gap:2px;height:8px}
+.strip i{display:block;border-radius:2px;background:var(--walk)}
+.strip i.j{background:var(--primary)}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--primary);margin-right:8px;vertical-align:1px}
+.chip{height:26px;padding:0 9px;border-radius:8px;background:var(--primaryContainer);color:var(--onPrimaryContainer);font-size:12.5px;font-weight:700;letter-spacing:.06em;display:inline-flex;align-items:center;white-space:nowrap}
+.chev{color:var(--outline)}
+/* home */
+.hrow{display:flex;justify-content:space-between;align-items:flex-start}
+.prog{margin-top:16px}
+.pl{display:flex;justify-content:space-between;font-size:14px;line-height:18px;font-weight:600}
+.ticks{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;margin-top:8px}
+.ticks i{height:4px;border-radius:2px;background:var(--outlineVariant)}
+.ticks i.cur{background:color-mix(in srgb,var(--primary) 55%,transparent)}
+.card{border:1px solid var(--outlineVariant);border-radius:16px;background:var(--scLow)}
+.nc{margin-top:20px;padding:18px 18px 18px}
+.nc-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.figs{display:flex;align-items:baseline;gap:22px;margin:14px 0 14px}
+.figs .vr{width:1px;height:26px;background:var(--outlineVariant);align-self:center}
+.nc .btn{margin-top:16px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:20px;border-top:1px solid var(--outlineVariant);border-bottom:1px solid var(--outlineVariant)}
+.stats>div{padding:11px 0 11px 14px;border-left:1px solid var(--outlineVariant)}
+.stats>div:first-child{border-left:0;padding-left:0}
+.stats .micro{font-size:12.5px;letter-spacing:.06em}
+.stats .v{font-size:22px;line-height:28px;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.sech{display:flex;justify-content:space-between;align-items:baseline;margin-top:22px;padding-bottom:8px;border-bottom:1px solid var(--outline)}
+.lnk{font-size:14px;font-weight:650;color:var(--primary)}
+.up{display:flex;align-items:center;height:46px;border-bottom:1px solid var(--outlineVariant);gap:12px}
+.up .dt{width:82px;font-size:14px;color:var(--onSurfaceVariant);font-variant-numeric:tabular-nums}
+.up .t16{flex:1}
+.up .m{font-size:14px;color:var(--onSurfaceVariant)}
+.nav{position:absolute;left:0;right:0;bottom:0;height:90px;padding:10px 12px 0;display:flex;border-top:1px solid var(--outlineVariant);background:var(--surface)}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;font-weight:600;color:var(--onSurfaceVariant)}
+.nav .ind{width:60px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center}
+.nav a.on{color:var(--onSurface)}.nav a.on .ind{background:var(--primaryContainer);color:var(--onPrimaryContainer)}
+/* plan browser */
+.weeks{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;margin-top:10px}
+.weeks span{height:36px;border-radius:8px;border:1px solid var(--outlineVariant);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--onSurfaceVariant)}
+.weeks span.on{border-color:var(--primary);color:var(--onPrimaryContainer);background:var(--primaryContainer)}
+.wk{display:flex;justify-content:space-between;align-items:baseline;padding:18px 0 8px;border-bottom:1px solid var(--outline)}
+.wk .t{font-size:18px;font-weight:750;letter-spacing:-.02em}
+.day{display:flex;align-items:center;gap:14px;padding:11px 0;border-bottom:1px solid var(--outlineVariant);position:relative}
+.day .n{width:28px;font-size:22px;line-height:26px;font-weight:300;color:var(--onSurfaceVariant);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.day .mm{flex:1;min-width:0}
+.day .s13{color:var(--onSurfaceVariant)}
+.day .st{font-size:13px;color:var(--onSurfaceVariant);white-space:nowrap}
+.day.next .n{color:var(--primary);font-weight:600}
+.day.next::before{content:"";position:absolute;left:-24px;top:-1px;bottom:-1px;width:3px;background:var(--primary)}
+.day.done .n{color:var(--outline)}
+.day.done .t16{color:var(--onSurfaceVariant)}
+.donel{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:650;color:var(--primary)}
+/* detail */
+.figs3{display:grid;grid-template-columns:repeat(3,1fr);margin-top:18px;border-top:1px solid var(--outlineVariant);border-bottom:1px solid var(--outlineVariant)}
+.figs3>div{padding:10px 0 10px 14px;border-left:1px solid var(--outlineVariant)}
+.figs3>div:first-child{border-left:0;padding-left:0}
+.figs3 .big{font-size:30px;line-height:34px}
+.figs3 .micro{font-size:12.5px;letter-spacing:.06em;margin-top:2px}
+.tks{display:flex;justify-content:space-between;margin-top:6px;font-size:13px;color:var(--onSurfaceVariant);font-variant-numeric:tabular-nums}
+.note{margin-top:18px;border-left:2px solid var(--secondary);padding:2px 0 2px 14px}
+.note .b15{margin-top:4px}
+.seg{display:grid;grid-template-columns:46px 14px 1fr auto;align-items:center;column-gap:12px;height:44px;border-bottom:1px solid var(--outlineVariant)}
+.seg .tm{font-size:13px;color:var(--onSurfaceVariant);font-variant-numeric:tabular-nums}
+.seg .k{width:10px;height:10px;border-radius:50%;border:2px solid var(--outline)}
+.seg .k.j{background:var(--primary);border-color:var(--primary)}
+.seg .nm{font-size:15px;font-weight:500}
+.seg .du{font-size:15px;font-weight:650;font-variant-numeric:tabular-nums}
+.rep{margin:6px -12px;padding:4px 12px 0;border:1px solid var(--outlineVariant);border-radius:14px;background:var(--scLow)}
+.rep .rh{display:flex;align-items:baseline;gap:10px;height:38px;padding-top:6px}
+.rep .x{font-size:22px;font-weight:750;color:var(--secondary);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.rep .seg:last-child{border-bottom:0}
+.foot{position:absolute;left:0;right:0;bottom:0;padding:12px 24px 34px;background:var(--surface);border-top:1px solid var(--outlineVariant)}
+.foot .s13{margin-bottom:10px}
+/* onboarding */
+.ob-top{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 12px 0 24px}
+.dash{display:flex;align-items:center;gap:5px}
+.dash i{width:22px;height:3px;border-radius:2px;background:var(--outlineVariant)}
+.dash i.on{background:var(--primary)}
+.dash .micro{margin-left:8px}
+.hero{font-size:38px;line-height:42px;font-weight:750;letter-spacing:-.035em}
+.idx{display:grid;grid-template-columns:34px 1fr;padding:14px 0;border-bottom:1px solid var(--outlineVariant)}
+.idx .n{font-size:15px;font-weight:700;color:var(--secondary);font-variant-numeric:tabular-nums;line-height:22px}
+.obf{position:absolute;left:0;right:0;bottom:0;padding:0 24px 36px}
+.plan{display:grid;grid-template-columns:34px 1fr 24px;align-items:start;padding:16px 0;border-bottom:1px solid var(--outlineVariant);column-gap:4px}
+.plan .n{font-size:15px;font-weight:700;color:var(--onSurfaceVariant);line-height:24px;font-variant-numeric:tabular-nums}
+.plan .nm{font-size:18px;line-height:24px;font-weight:650;letter-spacing:-.015em}
+.radio{width:22px;height:22px;border-radius:50%;border:2px solid var(--outline);margin-top:1px}
+.plan.sel .n{color:var(--primary)}
+.plan.sel .radio{border-color:var(--primary);box-shadow:inset 0 0 0 4px var(--surface);background:var(--primary)}
+.tags{display:flex;gap:6px;margin-top:10px}
+.tag{height:26px;padding:0 9px;border:1px solid var(--outlineVariant);border-radius:8px;font-size:13px;display:flex;align-items:center;color:var(--onSurfaceVariant);font-variant-numeric:tabular-nums}
+/* settings */
+.shead{display:flex;justify-content:space-between;align-items:baseline;padding:18px 0 7px;border-bottom:1px solid var(--outline)}
+.srow{display:flex;align-items:center;height:42px;border-bottom:1px solid var(--outlineVariant);gap:10px;font-size:15px}
+.srow .l{flex:1}
+.srow .v{color:var(--onSurfaceVariant)}
+.srow .add{color:var(--primary);font-weight:650}
+.tg{width:44px;height:26px;border-radius:13px;background:var(--primary);position:relative}
+.tg::after{content:"";position:absolute;right:3px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--onPrimary)}
+/* design-system panel */
+.ds{flex:1;height:661px;background:#FBFAF7;border-radius:22px;padding:16px 24px 14px;display:grid;grid-template-columns:1fr 296px;grid-template-rows:auto 1fr;gap:12px 24px;color:#1A1C1E}
+.ds-h{grid-column:1/3;display:flex;align-items:flex-end;gap:24px;border-bottom:1px solid #1A1C1E;padding-bottom:10px}
+.ds-k{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#9A5A10}
+.ds-t{font-size:34px;line-height:36px;font-weight:800;letter-spacing:-.04em}
+.ds-h p{font-size:14px;line-height:20px;color:#4a4843;max-width:560px;padding-bottom:2px}
+.dsl{font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;display:flex;justify-content:space-between;margin-bottom:8px}
+.dsl span{font-weight:500;letter-spacing:0;text-transform:none;opacity:.7}
+.pal{border-radius:14px;padding:12px 14px}
+.pal.dk{background:#101112;color:#E8E6E1}
+.pal.lt{background:#F1EEE8;color:#1A1C1E;border:1px solid #DDD9CF;margin-top:10px}
+.pg{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.tl i{display:block;height:28px;border-radius:7px;box-shadow:inset 0 0 0 1px rgba(128,128,128,.35)}
+.tl b{display:block;font-size:11px;line-height:13px;font-weight:600;margin-top:5px;white-space:nowrap}
+.tl code{display:block;font:11px/14px ui-monospace,Menlo,monospace;opacity:.75}
+.ty{margin-top:12px}
+.tyr{display:flex;align-items:baseline;justify-content:space-between;border-bottom:1px solid #DDD9CF;padding:5px 0}
+.tyr em{font-style:normal;font:11.5px ui-monospace,Menlo,monospace;color:#5D5A54}
+.rcol{display:flex;flex-direction:column;gap:9px;min-width:0}
+.spec{zoom:.72;width:370px;border-radius:16px;padding:12px 14px 14px;background:var(--surface);color:var(--onSurface)}
+.spec .day::before{left:-14px}
+.rads{display:flex;gap:10px}
+.rads div{flex:1;font-size:11.5px;color:#4a4843;text-align:center}
+.rads i{display:block;height:24px;border:1.5px solid #1A1C1E;margin-bottom:5px;background:#F1EEE8}
+.icons{display:flex;flex-wrap:wrap;gap:9px;color:#1A1C1E}
+.icons .i{width:22px;height:22px}
+.small{font-size:11.5px;line-height:16px;color:#4a4843;margin-top:7px}
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 10.5 12 3.5l8.5 7V20a.5.5 0 0 1-.5.5h-5v-6h-6v6H4a.5.5 0 0 1-.5-.5z"/></symbol>
+ <symbol id="i-prog" viewBox="0 0 24 24"><path d="M5 20v-6M12 20V5M19 20v-10M3 20.5h18"/></symbol>
+ <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+ <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+ <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+ <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></symbol>
+ <symbol id="i-play" viewBox="0 0 24 24"><path d="M7.5 4.8v14.4L19 12z" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+ <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="18.5" r="1.5" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/><path d="m7.8 12.3 2.9 2.9 5.6-5.8" stroke="#0B0C0D" stroke-width="2.2"/></symbol>
+ <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
+ <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+ <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
+ <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/></symbol>
+ <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></symbol>
+ <symbol id="i-sig" viewBox="0 0 24 24"><path d="M3 19h3v-4H3zM8.5 19h3v-7h-3zM14 19h3V9h-3zM19.5 19h3V5.5h-3z" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.3a9.5 9.5 0 0 1 13 0M8.6 15.5a5 5 0 0 1 6.8 0" stroke-width="2.2"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></symbol>
+</svg>
+
+<!-- ============ ROW 1: five dark screens ============ -->
+<div class="row">
+
+<!-- 01 HOME dark -->
+<div class="cell"><div class="phone"><div class="screen dark">
+ <div class="sb"><span>00:40</span><span class="d">Dec 6</span><span class="cam"></span><span class="sp"></span><svg class="i"><use href="#i-sig"/></svg><svg class="i"><use href="#i-wifi"/></svg><span class="bat"><i></i></span><span class="pct">71%</span></div>
+ <div class="pad" style="padding-top:12px">
+  <div class="hrow"><div><div class="micro">Active plan</div><div class="display" style="margin-top:6px">Couch to 5K</div></div><div class="ib out"><svg class="i s"><use href="#i-gear"/></svg></div></div>
+  <div class="prog"><div class="pl"><span>Week <span class="amb">1</span> of 12</span><span class="var num">0 of 36 sessions</span></div>
+   <div class="ticks"><i class="cur"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+  <div class="card nc">
+   <div class="nc-top"><span class="micro acc"><span class="dot"></span>Next up</span><span class="s13 var">Wed 9 Dec at 18:00</span></div>
+   <div class="h26">Week 1 · Day 1</div>
+   <div class="b15 var">Walk/jog intervals</div>
+   <div class="figs"><div><span class="big">~34</span><span class="u">min</span></div><div class="vr"></div><div><span class="big">18</span><span class="u">segments</span></div></div>
+   <div class="strip"><i style="flex:5"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i style="flex:5"></i></div>
+   <div class="btn"><svg class="i s"><use href="#i-play"/></svg>Start workout</div>
+  </div>
+  <div class="stats"><div><div class="micro">Total time</div><div class="v">0:00</div></div><div><div class="micro">Sessions</div><div class="v">0</div></div><div><div class="micro">Distance</div><div class="v var">—</div></div></div>
+  <div class="sech"><span class="micro">Upcoming</span><span class="lnk">Full plan</span></div>
+  <div class="up"><span class="dt">Fri 11 Dec</span><span class="t16">Week 1 · Day 2</span><span class="m">~34 min</span></div>
+  <div class="up"><span class="dt">Mon 14 Dec</span><span class="t16">Week 1 · Day 3</span><span class="m">~34 min</span></div>
+  <div class="up"><span class="dt">Wed 16 Dec</span><span class="t16">Week 2 · Day 1</span><span class="m">~34 min</span></div>
+ </div>
+ <div class="nav"><a class="on"><span class="ind"><svg class="i s"><use href="#i-home"/></svg></span>Home</a><a><span class="ind"><svg class="i s"><use href="#i-prog"/></svg></span>Progress</a><a><span class="ind"><svg class="i s"><use href="#i-cal"/></svg></span>Schedule</a></div>
+ <div class="gb"></div>
+</div></div><div class="cap"><b>01</b>Home <span>· dark</span></div></div>
+
+<!-- 02 PLAN BROWSER dark -->
+<div class="cell"><div class="phone"><div class="screen dark">
+ <div class="sb"><span>00:40</span><span class="d">Dec 6</span><span class="cam"></span><span class="sp"></span><svg class="i"><use href="#i-sig"/></svg><svg class="i"><use href="#i-wifi"/></svg><span class="bat"><i></i></span><span class="pct">71%</span></div>
+ <div class="appbar"><div class="ib"><svg class="i"><use href="#i-back"/></svg></div><span class="sp"></span><span class="tbtn">Switch plan</span></div>
+ <div class="pad">
+  <div class="micro">Contents</div>
+  <div class="display" style="margin-top:6px">Couch to 5K</div>
+  <div class="b15 var" style="margin-top:6px">A gentle 12-week walk/jog progression to running 5 km nonstop.</div>
+  <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:18px"><span class="micro">Week</span><span class="s13 var num">3 sessions a week</span></div>
+  <div class="weeks"><span class="on">1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span></div>
+  <div class="wk"><span class="t">Week 1</span><span class="micro">1:00 jogs</span></div>
+  <div class="day next"><span class="n">01</span><div class="mm"><div class="t16">Walk/jog intervals</div><div class="s13">18 segments · ~34 min</div></div><span class="chip">NEXT UP</span><svg class="i s chev"><use href="#i-chev"/></svg></div>
+  <div class="day"><span class="n">02</span><div class="mm"><div class="t16">Walk/jog intervals</div><div class="s13">18 segments · ~34 min</div></div><span class="st">Fri 11 Dec</span><svg class="i s chev"><use href="#i-chev"/></svg></div>
+  <div class="day"><span class="n">03</span><div class="mm"><div class="t16">Walk/jog intervals</div><div class="s13">18 segments · ~34 min</div></div><span class="st">Mon 14 Dec</span><svg class="i s chev"><use href="#i-chev"/></svg></div>
+  <div class="wk"><span class="t">Week 2</span><span class="micro">1:00 jogs</span></div>
+  <div class="day"><span class="n">01</span><div class="mm"><div class="t16">Walk/jog intervals</div><div class="s13">18 segments · ~34 min</div></div><span class="st">Wed 16 Dec</span><svg class="i s chev"><use href="#i-chev"/></svg></div>
+  <div class="day"><span class="n">02</span><div class="mm"><div class="t16">Walk/jog intervals</div><div class="s13">18 segments · ~34 min</div></div><span class="st">Fri 18 Dec</span><svg class="i s chev"><use href="#i-chev"/></svg></div>
+ </div>
+ <div class="gb"></div>
+</div></div><div class="cap"><b>02</b>Plan browser <span>· dark · tap a day → 03</span></div></div>
+
+<!-- 03 WORKOUT DETAIL dark -->
+<div class="cell"><div class="phone"><div class="screen dark">
+ <div class="sb"><span>00:40</span><span class="d">Dec 6</span><span class="cam"></span><span class="sp"></span><svg class="i"><use href="#i-sig"/></svg><svg class="i"><use href="#i-wifi"/></svg><span class="bat"><i></i></span><span class="pct">71%</span></div>
+ <div class="appbar"><div class="ib"><svg class="i"><use href="#i-back"/></svg></div><span class="s13 var" style="font-size:15px">Week 1</span><span class="sp"></span><div class="ib"><svg class="i"><use href="#i-more"/></svg></div></div>
+ <div class="pad">
+  <div class="micro">Couch to 5K · Week 1</div>
+  <div class="display" style="margin-top:6px;font-size:34px;line-height:38px">Day 1</div>
+  <div class="b15 var" style="font-size:17px">Walk/jog intervals</div>
+  <div class="figs3"><div><div class="big">34:00</div><div class="micro">Total</div></div><div><div class="big">18</div><div class="micro">Segments</div></div><div><div class="big" style="color:var(--primary)">8:00</div><div class="micro">Jogging</div></div></div>
+  <div class="strip" style="margin-top:16px"><i style="flex:5"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i style="flex:5"></i></div>
+  <div class="tks"><span>0:00</span><span>17:00</span><span>34:00</span></div>
+  <div class="note"><div class="micro amb">Coach note</div><div class="b15">Jog at a pace where you can still hold a conversation.</div></div>
+  <div class="sech" style="margin-top:20px"><span class="micro">Segments</span><span class="lnk">Show all 18</span></div>
+  <div class="seg"><span class="tm">0:00</span><span class="k"></span><span class="nm">Warm-up walk</span><span class="du">5:00</span></div>
+  <div class="rep"><div class="rh"><span class="x">8×</span><span class="micro">Repeat</span><span style="flex:1"></span><span class="s13 var num">24:00</span></div>
+   <div class="seg"><span class="tm">5:00</span><span class="k j"></span><span class="nm">Jog</span><span class="du acc">1:00</span></div>
+   <div class="seg"><span class="tm">6:00</span><span class="k"></span><span class="nm">Walk</span><span class="du">2:00</span></div></div>
+  <div class="seg"><span class="tm">29:00</span><span class="k"></span><span class="nm">Cool-down walk</span><span class="du">5:00</span></div>
+ </div>
+ <div class="foot"><div class="s13 var">Next up · Wed 9 Dec at 18:00</div><div class="btn"><svg class="i s"><use href="#i-play"/></svg>Start workout</div></div>
+ <div class="gb"></div>
+</div></div><div class="cap"><b>03</b>Workout detail <span>· dark · disabled state → panel</span></div></div>
+
+<!-- 04 ONBOARDING 1 dark -->
+<div class="cell"><div class="phone"><div class="screen dark">
+ <div class="sb"><span>00:40</span><span class="d">Dec 6</span><span class="cam"></span><span class="sp"></span><svg class="i"><use href="#i-sig"/></svg><svg class="i"><use href="#i-wifi"/></svg><span class="bat"><i></i></span><span class="pct">71%</span></div>
+ <div class="ob-top"><div class="dash"><i class="on"></i><i></i><span class="micro num">1 of 2</span></div><span class="tbtn">Skip for now</span></div>
+ <div class="pad" style="padding-top:30px">
+  <div class="micro amb">pushups-tracker</div>
+  <div class="hero" style="margin-top:12px">Your plan,<br>one day<br>at a time.</div>
+  <div class="var" style="font-size:17px;line-height:25px;margin-top:16px">Pick a training plan and the app lays out every session: what to do today, how long it takes, when the next one is.</div>
+  <div style="margin-top:26px;border-top:1px solid var(--outline)">
+   <div class="idx"><span class="n">01</span><div><div class="t16">Follow a plan</div><div class="b15 var">Sets, reps and rest, or walk/jog runs.</div></div></div>
+   <div class="idx"><span class="n">02</span><div><div class="t16">Train on a schedule</div><div class="b15 var">Sessions land on the days you choose.</div></div></div>
+   <div class="idx"><span class="n">03</span><div><div class="t16">Watch it add up</div><div class="b15 var">Time, sessions and distance, week by week.</div></div></div>
+  </div>
+ </div>
+ <div class="obf"><div class="s13 var" style="margin-bottom:12px">No sign-up. Name, age and weight are optional — add them any time in Settings → Profile.</div><div class="btn">Choose a plan</div></div>
+ <div class="gb"></div>
+</div></div><div class="cap"><b>04</b>Onboarding 1/2 <span>· dark · step 2 below</span></div></div>
+
+<!-- 05 SETTINGS dark -->
+<div class="cell"><div class="phone"><div class="screen dark">
+ <div class="sb"><span>00:40</span><span class="d">Dec 6</span><span class="cam"></span><span class="sp"></span><svg class="i"><use href="#i-sig"/></svg><svg class="i"><use href="#i-wifi"/></svg><span class="bat"><i></i></span><span class="pct">71%</span></div>
+ <div class="appbar"><div class="ib"><svg class="i"><use href="#i-back"/></svg></div></div>
+ <div class="pad">
+  <div class="display">Settings</div>
+  <div class="shead"><span class="micro">Plan</span></div>
+  <div class="srow"><span class="l">Active plan</span><span class="v">Couch to 5K</span><svg class="i xs chev"><use href="#i-chev"/></svg></div>
+  <div class="shead"><span class="micro">Profile</span><span class="micro amb" style="letter-spacing:.04em">Optional</span></div>
+  <div class="srow"><span class="l">Name</span><span class="add">Add</span></div>
+  <div class="srow"><span class="l">Age</span><span class="add">Add</span></div>
+  <div class="srow"><span class="l">Sex</span><span class="add">Add</span></div>
+  <div class="srow"><span class="l">Weight</span><span class="add">Add</span></div>
+  <div class="srow"><span class="l">Units</span><span class="v">Metric · kg, km</span><svg class="i xs chev"><use href="#i-chev"/></svg></div>
+  <div class="srow"><span class="l">Schedule</span><span class="v num">Mon · Wed · Fri, 18:00</span><svg class="i xs chev"><use href="#i-chev"/></svg></div>
+  <div class="shead"><span class="micro">Workout session</span></div>
+  <div class="srow"><svg class="i xs var"><use href="#i-bell"/></svg><span class="l">Workout reminders</span><span class="tg"></span></div>
+  <div class="srow"><span class="l">Program <span class="var">(advanced)</span></span><svg class="i xs chev"><use href="#i-chev"/></svg></div>
+  <div class="shead"><span class="micro">Data</span></div>
+  <div class="srow"><svg class="i xs var"><use href="#i-dl"/></svg><span class="l">Export data</span><svg class="i xs chev"><use href="#i-chev"/></svg></div>
+  <div class="srow" style="color:var(--error)"><svg class="i xs"><use href="#i-trash"/></svg><span class="l">Reset progress</span></div>
+ </div>
+ <div class="gb"></div>
+</div></div><div class="cap"><b>05</b>Settings → Profile <span>· dark</span></div></div>
+
+</div>
+
+<!-- ============ ROW 2: light + onboarding step 2 + design system ============ -->
+<div class="row">
+
+<!-- 06 HOME light -->
+<div class="cell"><div class="phone"><div class="screen light">
+ <div class="sb"><span>00:40</span><span class="d">Dec 6</span><span class="cam"></span><span class="sp"></span><svg class="i"><use href="#i-sig"/></svg><svg class="i"><use href="#i-wifi"/></svg><span class="bat"><i></i></span><span class="pct">71%</span></div>
+ <div class="pad" style="padding-top:12px">
+  <div class="hrow"><div><div class="micro">Active plan</div><div class="display" style="margin-top:6px">Couch to 5K</div></div><div class="ib out"><svg class="i s"><use href="#i-gear"/></svg></div></div>
+  <div class="prog"><div class="pl"><span>Week <span class="amb">1</span> of 12</span><span class="var num">0 of 36 sessions</span></div>
+   <div class="ticks"><i class="cur"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+  <div class="card nc" style="background:#FFFFFF">
+   <div class="nc-top"><span class="micro acc"><span class="dot"></span>Next up</span><span class="s13 var">Wed 9 Dec at 18:00</span></div>
+   <div class="h26">Week 1 · Day 1</div>
+   <div class="b15 var">Walk/jog intervals</div>
+   <div class="figs"><div><span class="big">~34</span><span class="u">min</span></div><div class="vr"></div><div><span class="big">18</span><span class="u">segments</span></div></div>
+   <div class="strip"><i style="flex:5"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i class="j" style="flex:1"></i><i style="flex:2"></i><i style="flex:5"></i></div>
+   <div class="btn"><svg class="i s"><use href="#i-play"/></svg>Start workout</div>
+  </div>
+  <div class="stats"><div><div class="micro">Total time</div><div class="v">0:00</div></div><div><div class="micro">Sessions</div><div class="v">0</div></div><div><div class="micro">Distance</div><div class="v var">—</div></div></div>
+  <div class="sech"><span class="micro">Upcoming</span><span class="lnk">Full plan</span></div>
+  <div class="up"><span class="dt">Fri 11 Dec</span><span class="t16">Week 1 · Day 2</span><span class="m">~34 min</span></div>
+  <div class="up"><span class="dt">Mon 14 Dec</span><span class="t16">Week 1 · Day 3</span><span class="m">~34 min</span></div>
+  <div class="up"><span class="dt">Wed 16 Dec</span><span class="t16">Week 2 · Day 1</span><span class="m">~34 min</span></div>
+ </div>
+ <div class="nav"><a class="on"><span class="ind"><svg class="i s"><use href="#i-home"/></svg></span>Home</a><a><span class="ind"><svg class="i s"><use href="#i-prog"/></svg></span>Progress</a><a><span class="ind"><svg class="i s"><use href="#i-cal"/></svg></span>Schedule</a></div>
+ <div class="gb"></div>
+</div></div><div class="cap"><b>06</b>Home <span>· light</span></div></div>
+
+<!-- 04b ONBOARDING 2 dark -->
+<div class="cell"><div class="phone"><div class="screen dark">
+ <div class="sb"><span>00:40</span><span class="d">Dec 6</span><span class="cam"></span><span class="sp"></span><svg class="i"><use href="#i-sig"/></svg><svg class="i"><use href="#i-wifi"/></svg><span class="bat"><i></i></span><span class="pct">71%</span></div>
+ <div class="ob-top" style="padding-left:12px"><div class="dash"><div class="ib" style="margin-right:4px"><svg class="i"><use href="#i-back"/></svg></div><i class="on"></i><i class="on"></i><span class="micro num">2 of 2</span></div><span class="tbtn">Skip for now</span></div>
+ <div class="pad" style="padding-top:22px">
+  <div class="hero" style="font-size:34px;line-height:38px">Choose a plan</div>
+  <div class="b15 var" style="margin-top:10px">One plan at a time. Switch whenever you like from Settings → Plan.</div>
+  <div style="margin-top:24px;border-top:1px solid var(--outline)">
+   <div class="plan"><span class="n">01</span><div><div class="nm">One Hundred Pushups</div><div class="s13 var">Strength sets · 6 weeks</div></div><span class="radio"></span></div>
+   <div class="plan"><span class="n">02</span><div><div class="nm">Fifty Pullups</div><div class="s13 var">Strength sets · 6 weeks</div></div><span class="radio"></span></div>
+   <div class="plan sel"><span class="n">03</span><div><div class="nm">Couch to 5K</div><div class="s13 var">Walk/jog intervals · 12 weeks × 3 days</div>
+     <div class="b15" style="margin-top:10px">A gentle 12-week walk/jog progression to running 5 km nonstop.</div>
+     <div class="tags"><span class="tag">36 sessions</span><span class="tag">~34 min each</span></div></div><span class="radio"></span></div>
+  </div>
+ </div>
+ <div class="obf"><div class="btn">Start Couch to 5K</div><div class="s13 var" style="text-align:center;margin-top:12px">Nothing else to fill in. Profile lives in Settings.</div></div>
+ <div class="gb"></div>
+</div></div><div class="cap"><b>04b</b>Onboarding 2/2 <span>· choose a plan · dark</span></div></div>
+
+<!-- DESIGN SYSTEM PANEL -->
+<div class="ds">
+ <div class="ds-h"><div><div class="ds-k">Round 1 · Direction</div><div class="ds-t">Editorial</div></div>
+  <p>Calm, typographic, two-accent restraint. Warm graphite and paper surfaces split by 1 px hairlines; <b style="color:#0B7A69">teal</b> means go / progress / active, <b style="color:#9A5A10">amber</b> means rest, attention and the numbers that matter.</p></div>
+ <div>
+  <div class="pal dk"><div class="dsl">Dark · default <span>sc = surfaceContainer · success = primary · warning = secondary</span></div>
+   <div class="pg">
+    <div class="tl"><i style="background:#101112"></i><b>surface</b><code>#101112</code></div>
+    <div class="tl"><i style="background:#141517"></i><b>sc·low</b><code>#141517</code></div>
+    <div class="tl"><i style="background:#1A1C1E"></i><b>sc·high</b><code>#1A1C1E</code></div>
+    <div class="tl"><i style="background:#222427"></i><b>sc·highest</b><code>#222427</code></div>
+    <div class="tl"><i style="background:#2C2D2F"></i><b>outlineVar</b><code>#2C2D2F</code></div>
+    <div class="tl"><i style="background:#A29F98"></i><b>onSurfVar</b><code>#A29F98</code></div>
+    <div class="tl"><i style="background:#E8E6E1"></i><b>onSurface</b><code>#E8E6E1</code></div>
+    <div class="tl"><i style="background:#2FBFA6"></i><b>primary</b><code>#2FBFA6</code></div>
+    <div class="tl"><i style="background:#00382F"></i><b>onPrimary</b><code>#00382F</code></div>
+    <div class="tl"><i style="background:#0E3A33"></i><b>primaryCont</b><code>#0E3A33</code></div>
+    <div class="tl"><i style="background:#E6A85C"></i><b>secondary</b><code>#E6A85C</code></div>
+    <div class="tl"><i style="background:#47331A"></i><b>secondCont</b><code>#47331A</code></div>
+    <div class="tl"><i style="background:#CEC8BB"></i><b>tertiary</b><code>#CEC8BB</code></div>
+    <div class="tl"><i style="background:#F08A7C"></i><b>error</b><code>#F08A7C</code></div>
+   </div></div>
+  <div class="pal lt"><div class="dsl">Light · paper <span>same roles, accents darkened for ≥4.5:1 on paper</span></div>
+   <div class="pg">
+    <div class="tl"><i style="background:#FBFAF7"></i><b>surface</b><code>#FBFAF7</code></div>
+    <div class="tl"><i style="background:#F6F4EF"></i><b>sc·low</b><code>#F6F4EF</code></div>
+    <div class="tl"><i style="background:#EBE8E1"></i><b>sc·high</b><code>#EBE8E1</code></div>
+    <div class="tl"><i style="background:#E4E0D8"></i><b>sc·highest</b><code>#E4E0D8</code></div>
+    <div class="tl"><i style="background:#DDD9CF"></i><b>outlineVar</b><code>#DDD9CF</code></div>
+    <div class="tl"><i style="background:#5D5A54"></i><b>onSurfVar</b><code>#5D5A54</code></div>
+    <div class="tl"><i style="background:#1A1C1E"></i><b>onSurface</b><code>#1A1C1E</code></div>
+    <div class="tl"><i style="background:#0B7A69"></i><b>primary</b><code>#0B7A69</code></div>
+    <div class="tl"><i style="background:#FFFFFF"></i><b>onPrimary</b><code>#FFFFFF</code></div>
+    <div class="tl"><i style="background:#CFEFE7"></i><b>primaryCont</b><code>#CFEFE7</code></div>
+    <div class="tl"><i style="background:#9A5A10"></i><b>secondary</b><code>#9A5A10</code></div>
+    <div class="tl"><i style="background:#F6E2C4"></i><b>secondCont</b><code>#F6E2C4</code></div>
+    <div class="tl"><i style="background:#5F5A50"></i><b>tertiary</b><code>#5F5A50</code></div>
+    <div class="tl"><i style="background:#B3382B"></i><b>error</b><code>#B3382B</code></div>
+   </div></div>
+  <div class="ty"><div class="dsl" style="margin-bottom:2px">Type scale <span>system stack · SF Pro / Roboto · tabular figures for all numbers</span></div>
+   <div class="tyr"><span style="font-size:32px;line-height:36px;font-weight:750;letter-spacing:-.03em">Couch to 5K</span><em>display 32/36 · 700 · −0.03em</em></div>
+   <div class="tyr"><span style="font-size:20px;line-height:26px;font-weight:650">Week 1 · Day 1 <span style="font-size:30px;font-weight:750;color:#9A5A10;letter-spacing:-.03em;margin-left:10px">~34</span></span><em>title 20/26 · 600 · numeral 34 amber</em></div>
+   <div class="tyr"><span style="font-size:15px;line-height:22px">Jog at a pace where you can still hold a conversation.</span><em>body 15/22</em></div>
+   <div class="tyr" style="border:0"><span style="font-size:13px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:#5D5A54">Next up · Total time</span><em>label 13/16 · caps +0.08em</em></div>
+  </div>
+ </div>
+ <div class="rcol">
+  <div><div class="dsl" style="margin-bottom:6px">Day row · states</div>
+   <div class="spec dark">
+    <div class="day done"><span class="n">01</span><div class="mm"><div class="t16">Walk/jog intervals</div><div class="s13">18 segments · ~34 min</div></div><span class="donel"><svg class="i s"><use href="#i-check"/></svg>Done</span><svg class="i s chev"><use href="#i-chev"/></svg></div>
+    <div class="day next"><span class="n">02</span><div class="mm"><div class="t16">Walk/jog intervals</div><div class="s13">18 segments · ~34 min</div></div><span class="chip">NEXT UP</span><svg class="i s chev"><use href="#i-chev"/></svg></div>
+    <div class="day" style="border-bottom:0"><span class="n">03</span><div class="mm"><div class="t16">Walk/jog intervals</div><div class="s13">18 segments · ~34 min</div></div><span class="st">Mon 14 Dec</span><svg class="i s chev"><use href="#i-chev"/></svg></div>
+   </div></div>
+  <div><div class="dsl" style="margin-bottom:6px">Detail footer · enabled / not next</div>
+   <div class="spec dark">
+    <div class="btn"><svg class="i s"><use href="#i-play"/></svg>Start workout</div>
+    <div class="btn dis" style="margin-top:10px"><svg class="i s"><use href="#i-lock"/></svg>Start workout</div>
+    <div class="s13 var" style="margin-top:8px;font-size:14px;line-height:20px">Workouts are started from Home when they come up in your schedule.</div>
+   </div></div>
+  <div><div class="dsl" style="margin-bottom:6px">Radius</div>
+   <div class="rads"><div><i style="border-radius:16px"></i>card 16</div><div><i style="border-radius:12px"></i>button 12</div><div><i style="border-radius:8px"></i>chip 8</div><div><i style="border-radius:16px 16px 0 0;border-bottom:0"></i>sheet 16</div></div></div>
+  <div><div class="dsl" style="margin-bottom:6px">Iconography</div>
+   <div class="icons"><svg class="i"><use href="#i-home"/></svg><svg class="i"><use href="#i-prog"/></svg><svg class="i"><use href="#i-cal"/></svg><svg class="i"><use href="#i-gear"/></svg><svg class="i"><use href="#i-play"/></svg><svg class="i"><use href="#i-clock"/></svg><svg class="i"><use href="#i-bell"/></svg><svg class="i"><use href="#i-dl"/></svg><svg class="i"><use href="#i-user"/></svg><svg class="i"><use href="#i-lock"/></svg><svg class="i"><use href="#i-back"/></svg><svg class="i"><use href="#i-chev"/></svg></div>
+   <div class="small">24 px grid · 1.8 px round stroke · outline only; fill reserved for play and done.</div></div>
+ </div>
+</div>
+
+</div>
+</body></html>

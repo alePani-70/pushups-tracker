@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../domain/models/units.dart';
+
 /// Registration data (spec §3.1 step 2). Also used to edit the profile.
 class ProfileData {
   final String name;
-  final int age;
+  final int? age;
   final double? weightKg;
   final String sex; // female | male | other | unspecified
 
-  const ProfileData({required this.name, required this.age, this.weightKg, this.sex = 'unspecified'});
+  const ProfileData({this.name = '', this.age, this.weightKg, this.sex = 'unspecified'});
 
   static const sexOptions = <(String, String)>[
     ('female', 'Female'),
@@ -25,10 +27,12 @@ class ProfileData {
   }
 }
 
-/// Name / age / weight / sex form with the validation rules from the spec:
-/// name 1–40 chars, age 10–100, weight optional 20–300 kg.
+/// Name / age / weight / sex form. Every field is optional: name up to 40
+/// chars, age 10–100, weight 20–300 kg. Weight is shown and typed in [units]
+/// (kg or lb, 1 decimal) and always handed back in kg.
 class ProfileForm extends StatefulWidget {
   final ProfileData? initial;
+  final UnitSystem units;
   final String submitLabel;
   final bool busy;
   final ValueChanged<ProfileData> onSubmit;
@@ -39,6 +43,7 @@ class ProfileForm extends StatefulWidget {
   const ProfileForm({
     super.key,
     this.initial,
+    this.units = UnitSystem.metric,
     required this.onSubmit,
     this.submitLabel = 'CONTINUE',
     this.busy = false,
@@ -61,12 +66,11 @@ class _ProfileFormState extends State<ProfileForm> {
     super.initState();
     final i = widget.initial;
     _name = TextEditingController(text: i?.name ?? '');
-    _age = TextEditingController(text: i?.age.toString() ?? '');
-    _weight = TextEditingController(text: i?.weightKg == null ? '' : _trimZero(i!.weightKg!));
+    _age = TextEditingController(text: i?.age?.toString() ?? '');
+    _weight = TextEditingController(
+        text: i?.weightKg == null ? '' : trimWeight(weightForDisplay(i!.weightKg!, widget.units)));
     _sex = i?.sex ?? 'unspecified';
   }
-
-  static String _trimZero(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
 
   @override
   void dispose() {
@@ -81,15 +85,26 @@ class _ProfileFormState extends State<ProfileForm> {
     final weightText = _weight.text.trim().replaceAll(',', '.');
     widget.onSubmit(ProfileData(
       name: _name.text.trim(),
-      age: int.parse(_age.text.trim()),
-      weightKg: weightText.isEmpty ? null : double.parse(weightText),
+      age: int.tryParse(_age.text.trim()),
+      weightKg: weightText.isEmpty ? null : _weightKg(double.parse(weightText)),
       sex: _sex,
     ));
+  }
+
+  /// Typed value → kg. An unchanged prefilled value keeps the stored kg
+  /// exactly (no lb → kg rounding drift on every save).
+  double _weightKg(double typed) {
+    final stored = widget.initial?.weightKg;
+    if (stored != null && typed == double.parse(trimWeight(weightForDisplay(stored, widget.units)))) return stored;
+    return weightToKg(typed, widget.units);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final unit = widget.units.weightUnit;
+    final minW = weightForDisplay(20, widget.units).round();
+    final maxW = weightForDisplay(300, widget.units).round();
     return Form(
       key: _formKey,
       child: Column(
@@ -104,10 +119,13 @@ class _ProfileFormState extends State<ProfileForm> {
                   textCapitalization: TextCapitalization.words,
                   textInputAction: TextInputAction.next,
                   maxLength: 40,
-                  decoration: const InputDecoration(labelText: 'Name', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(
+                    labelText: 'Name',
+                    helperText: 'Optional',
+                    border: OutlineInputBorder(),
+                  ),
                   validator: (v) {
                     final s = v?.trim() ?? '';
-                    if (s.isEmpty) return 'Please enter your name';
                     if (s.length > 40) return 'Keep it under 40 characters';
                     return null;
                   },
@@ -124,13 +142,14 @@ class _ProfileFormState extends State<ProfileForm> {
                         textInputAction: TextInputAction.next,
                         decoration: const InputDecoration(
                           labelText: 'Age',
-                          helperText: 'Sets your rank band',
+                          helperText: 'Optional · sets your rank band',
                           border: OutlineInputBorder(),
                         ),
                         validator: (v) {
-                          final n = int.tryParse(v?.trim() ?? '');
-                          if (n == null) return 'Required';
-                          if (n < 10 || n > 100) return '10–100';
+                          final text = v?.trim() ?? '';
+                          if (text.isEmpty) return null;
+                          final n = int.tryParse(text);
+                          if (n == null || n < 10 || n > 100) return '10–100';
                           return null;
                         },
                       ),
@@ -143,17 +162,17 @@ class _ProfileFormState extends State<ProfileForm> {
                         inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
                         textInputAction: TextInputAction.done,
                         onFieldSubmitted: (_) => _submit(),
-                        decoration: const InputDecoration(
-                          labelText: 'Weight (kg)',
+                        decoration: InputDecoration(
+                          labelText: 'Weight ($unit)',
                           helperText: 'Optional',
-                          border: OutlineInputBorder(),
+                          border: const OutlineInputBorder(),
                         ),
                         validator: (v) {
                           final s = v?.trim().replaceAll(',', '.') ?? '';
                           if (s.isEmpty) return null;
                           final w = double.tryParse(s);
                           if (w == null) return 'Number';
-                          if (w < 20 || w > 300) return '20–300';
+                          if (w < minW || w > maxW) return '$minW–$maxW';
                           return null;
                         },
                       ),

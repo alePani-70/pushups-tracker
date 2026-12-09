@@ -1,7 +1,7 @@
 name: pushups_tracker
 description: A tracker for the One Hundred Pushups program
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: '>=3.2.0 <4.0.0'
@@ -36,6 +36,9 @@ dependencies:
   # Timezone support for notifications
   timezone: ^0.9.4
   share_plus: ^12.0.2
+  just_audio: ^0.10.6
+  ota_update: ^7.1.0
+  package_info_plus: ^9.0.1
 
 dev_dependencies:
   flutter_test:
@@ -43,8 +46,10 @@ dev_dependencies:
   flutter_lints: ^4.0.0
   drift_dev: ^2.35.1
   build_runner: ^2.16.2
+  sqlite3: ^3.0.0
 
 flutter:
   uses-material-design: true
   assets:
-    - assets/program_v1.json
+    - assets/plans/
+    - assets/voice/

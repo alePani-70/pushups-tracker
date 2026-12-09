@@ -1,18 +1,28 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../domain/models/units.dart';
+
 /// User preferences that do not belong in the relational history
 /// (spec §3.7). Backed by shared_preferences; notifies listeners on change.
 class AppSettings extends ChangeNotifier {
   static const _kHaptics = 'settings.haptics';
   static const _kSound = 'settings.sound';
   static const _kKeepAwake = 'settings.keepAwake';
-  static const _kRestEndAlert = 'settings.restEndAlert';
+  static const _kTimerAlerts = 'settings.timerAlerts';
+  static const _kUnits = 'settings.units';
+  static const _kVoice = 'settings.voiceAnnouncements';
+
+  /// Pre-multi-plan key of [timerAlerts] ("rest-over alert"). Read once as a
+  /// fallback and migrated to [_kTimerAlerts] so the user's choice survives.
+  static const legacyRestEndAlertKey = 'settings.restEndAlert';
 
   bool _haptics = true;
   bool _sound = true;
   bool _keepAwake = true;
-  bool _restEndAlert = true;
+  bool _timerAlerts = true;
+  bool _voiceAnnouncements = true;
+  UnitSystem _units = UnitSystem.metric;
 
   /// Vibrate on each rep and when a rest ends.
   bool get haptics => _haptics;
@@ -23,22 +33,46 @@ class AppSettings extends ChangeNotifier {
   /// Keep the screen on during a workout session.
   bool get keepAwake => _keepAwake;
 
-  /// Post a local notification when a rest ends (works with the screen off).
-  bool get restEndAlert => _restEndAlert;
+  /// Post a local notification when a rest or a timed run segment ends
+  /// (works with the screen off). Formerly "rest-end alert".
+  bool get timerAlerts => _timerAlerts;
+
+  /// Units for distances and body weight (`metric` | `imperial`, default
+  /// metric). Display only: plans and the database stay metric.
+  UnitSystem get units => _units;
+
+  /// Speak the coach voice at the start of every set/segment and at each rest.
+  bool get voiceAnnouncements => _voiceAnnouncements;
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     _haptics = prefs.getBool(_kHaptics) ?? true;
     _sound = prefs.getBool(_kSound) ?? true;
     _keepAwake = prefs.getBool(_kKeepAwake) ?? true;
-    _restEndAlert = prefs.getBool(_kRestEndAlert) ?? true;
+    final stored = prefs.getBool(_kTimerAlerts);
+    final legacy = prefs.getBool(legacyRestEndAlertKey);
+    _timerAlerts = stored ?? legacy ?? true;
+    _units = UnitSystem.parse(prefs.getString(_kUnits));
+    _voiceAnnouncements = prefs.getBool(_kVoice) ?? true;
+    if (stored == null && legacy != null) {
+      await prefs.setBool(_kTimerAlerts, legacy);
+      await prefs.remove(legacyRestEndAlertKey);
+    }
     notifyListeners();
   }
 
   Future<void> setHaptics(bool value) => _set(_kHaptics, value, () => _haptics = value);
   Future<void> setSound(bool value) => _set(_kSound, value, () => _sound = value);
   Future<void> setKeepAwake(bool value) => _set(_kKeepAwake, value, () => _keepAwake = value);
-  Future<void> setRestEndAlert(bool value) => _set(_kRestEndAlert, value, () => _restEndAlert = value);
+  Future<void> setTimerAlerts(bool value) => _set(_kTimerAlerts, value, () => _timerAlerts = value);
+  Future<void> setVoiceAnnouncements(bool value) => _set(_kVoice, value, () => _voiceAnnouncements = value);
+
+  Future<void> setUnits(UnitSystem value) async {
+    _units = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kUnits, value.name);
+  }
 
   Future<void> _set(String key, bool value, VoidCallback apply) async {
     apply();
@@ -49,10 +83,12 @@ class AppSettings extends ChangeNotifier {
 
   Future<void> reset() async {
     final prefs = await SharedPreferences.getInstance();
-    for (final k in [_kHaptics, _kSound, _kKeepAwake, _kRestEndAlert]) {
+    for (final k in [_kHaptics, _kSound, _kKeepAwake, _kTimerAlerts, _kUnits, _kVoice, legacyRestEndAlertKey]) {
       await prefs.remove(k);
     }
-    _haptics = _sound = _keepAwake = _restEndAlert = true;
+    _haptics = _sound = _keepAwake = _timerAlerts = true;
+    _voiceAnnouncements = true;
+    _units = UnitSystem.metric;
     notifyListeners();
   }
 }

@@ -13,12 +13,17 @@ class WorkoutBlocState extends Equatable {
   /// Routing message produced after a successful save (e.g. what comes next).
   final String? message;
 
+  /// Run mode: bumped once per tick that auto-advanced past one or more timed
+  /// segments. The UI plays the advance cue when it changes (never per rebuild).
+  final int segmentCue;
+
   const WorkoutBlocState({
     this.status = WorkoutBlocStatus.initial,
     this.workout,
     this.slotId,
     this.error,
     this.message,
+    this.segmentCue = 0,
   });
 
   WorkoutBlocState copyWith({
@@ -27,6 +32,7 @@ class WorkoutBlocState extends Equatable {
     int? slotId,
     String? error,
     String? message,
+    int? segmentCue,
   }) {
     return WorkoutBlocState(
       status: status ?? this.status,
@@ -35,9 +41,10 @@ class WorkoutBlocState extends Equatable {
       // A new status clears a stale error unless a new one is supplied.
       error: error ?? (status != null && status != this.status ? null : this.error),
       message: message ?? this.message,
+      segmentCue: segmentCue ?? this.segmentCue,
     );
   }
 
   @override
-  List<Object?> get props => [status, workout, slotId, error, message];
+  List<Object?> get props => [status, workout, slotId, error, message, segmentCue];
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../data/database.dart';
+import '../../domain/models/units.dart';
 import '../widgets/profile_form.dart';
 
 /// Spec §3.7: edit name / age / weight / sex. Pops with `true` after saving.
@@ -7,7 +8,10 @@ class ProfileEditScreen extends StatefulWidget {
   final AppDatabase db;
   final User user;
 
-  const ProfileEditScreen({super.key, required this.db, required this.user});
+  /// Unit the weight is shown and typed in (always stored as kg).
+  final UnitSystem units;
+
+  const ProfileEditScreen({super.key, required this.db, required this.user, this.units = UnitSystem.metric});
 
   @override
   State<ProfileEditScreen> createState() => _ProfileEditScreenState();
@@ -45,10 +49,11 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
           child: ProfileForm(
             initial: ProfileData(
               name: u.name,
-              age: u.age ?? 30,
+              age: u.age,
               weightKg: u.weightKg,
               sex: u.sex,
             ),
+            units: widget.units,
             submitLabel: 'SAVE',
             busy: _saving,
             onSubmit: _save,

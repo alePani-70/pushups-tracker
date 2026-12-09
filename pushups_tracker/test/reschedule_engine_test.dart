@@ -1,21 +1,22 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pushups_tracker/data/database.dart';
-import 'package:pushups_tracker/data/program_repository.dart';
 import 'package:pushups_tracker/services/export_service.dart';
 import 'package:pushups_tracker/services/notification_service.dart';
 import 'package:pushups_tracker/services/reschedule_engine.dart';
+
+import 'helpers.dart';
 
 /// Pure-logic tests for the parts of the engine that do not touch the DB.
 /// The database is constructed lazily and never opened here.
 void main() {
   late RescheduleEngine engine;
 
-  setUpAll(() {
+  setUpAll(() async {
     engine = RescheduleEngine(
       AppDatabase.withExecutor(NativeDatabase.memory()),
       NotificationService(),
-      ProgramRepository(),
+      (await loadPlanRepo()).plan,
     );
   });
 

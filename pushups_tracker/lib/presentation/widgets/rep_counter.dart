@@ -9,6 +9,9 @@ class RepCounter extends StatefulWidget {
   final ValueChanged<int> onFinish;
   final bool enabled;
 
+  /// Noun under the count, e.g. "push-ups".
+  final String unitLabel;
+
   const RepCounter({
     super.key,
     required this.title,
@@ -16,6 +19,7 @@ class RepCounter extends StatefulWidget {
     required this.onFinish,
     this.finishLabel = 'FINISH TEST',
     this.enabled = true,
+    this.unitLabel = 'pushups',
   });
 
   @override
@@ -35,7 +39,7 @@ class _RepCounterState extends State<RepCounter> {
         Text(widget.instruction, style: theme.textTheme.bodyMedium, textAlign: TextAlign.center),
         const Spacer(),
         Text('$_count', style: theme.textTheme.displayLarge?.copyWith(fontSize: 160)),
-        const Text('pushups'),
+        Text(widget.unitLabel),
         const Spacer(),
         SizedBox(
           width: double.infinity,

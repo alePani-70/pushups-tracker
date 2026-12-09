@@ -1,20 +1,48 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:vibration/vibration.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+import '../../data/plan.dart';
+import '../../domain/models/plan_day.dart';
 import '../../domain/models/workout_state.dart';
 import '../../services/app_settings.dart';
+import '../../services/voice_coach.dart';
 import 'bloc/workout_bloc.dart';
+import 'run_session_view.dart';
 
 /// Route arguments (all optional except week/day/column for a fresh start):
 /// `week`, `day` (0-based), `column`, `slotId`, `resumeWorkoutId`,
 /// or `restore` (a SessionStore snapshot map) to continue an interrupted session.
+///
+/// Strength sessions show the rep counter + rest timer; sessions made only of
+/// run segments switch to run mode ([RunSessionBody]) on the same bloc.
 class WorkoutSessionScreen extends StatefulWidget {
   final AppSettings settings;
 
-  const WorkoutSessionScreen({super.key, required this.settings});
+  /// Exercise noun of the active plan, e.g. "push-ups".
+  final String exerciseLabel;
+
+  /// Active plan, used in run mode for day / segment notes (optional).
+  final Plan? plan;
+
+  /// Voice that announces each set/segment and rest (null = silent).
+  final VoiceCoach? voice;
+
+  /// Replaces the default haptic/sound playback of run-mode cues (tests).
+  final void Function(SegmentCue cue)? onCue;
+
+  const WorkoutSessionScreen({
+    super.key,
+    required this.settings,
+    this.exerciseLabel = 'pushups',
+    this.plan,
+    this.voice,
+    this.onCue,
+  });
 
   @override
   State<WorkoutSessionScreen> createState() => _WorkoutSessionScreenState();
@@ -62,6 +90,7 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
   @override
   void dispose() {
     WakelockPlus.disable();
+    unawaited(widget.voice?.stop() ?? Future<void>.value());
     super.dispose();
   }
 
@@ -94,7 +123,12 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
           listenWhen: (prev, curr) =>
               prev.status != curr.status ||
               prev.error != curr.error ||
-              prev.workout?.restSecondsRemaining != curr.workout?.restSecondsRemaining,
+              prev.workout?.restSecondsRemaining != curr.workout?.restSecondsRemaining ||
+              prev.workout?.segmentSecondsRemaining != curr.workout?.segmentSecondsRemaining ||
+              prev.workout?.currentSetIndex != curr.workout?.currentSetIndex ||
+              prev.workout?.isSegmentRunning != curr.workout?.isSegmentRunning ||
+              prev.workout?.status != curr.workout?.status ||
+              prev.segmentCue != curr.segmentCue,
           listener: _onStateChanged,
           builder: (context, state) {
             if (state.status == WorkoutBlocStatus.error && state.workout == null) {
@@ -110,6 +144,21 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
             }
 
             final ws = state.workout!;
+            if (ws.isRunSession) {
+              return SafeArea(
+                child: Column(
+                  children: [
+                    RunSessionHeader(ws: ws, status: state.status),
+                    Expanded(
+                      child: RunSessionBody(ws: ws, status: state.status, day: _planDay(ws)),
+                    ),
+                    const SizedBox(height: 8),
+                    RunSessionControls(ws: ws, status: state.status, saving: _saving, onSave: _saveAndExit),
+                    const SizedBox(height: 24),
+                  ],
+                ),
+              );
+            }
             return SafeArea(
               child: Column(
                 children: [
@@ -127,9 +176,27 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
     );
   }
 
+  PlanDay? _planDay(WorkoutState ws) => widget.plan?.planFor(week: ws.week, day: ws.day);
+
   void _onStateChanged(BuildContext context, WorkoutBlocState state) {
     final prev = _previous;
     _previous = state;
+
+    _announce(prev, state);
+
+    // Run mode: one advance cue per auto-advance tick, countdown in the last 3 s.
+    var advanceCued = false;
+    if (prev != null && state.segmentCue != prev.segmentCue) {
+      advanceCued = true;
+      _cue(SegmentCue.advance);
+    }
+    final ws = state.workout;
+    if (ws != null && ws.isSegmentRunning && !ws.isSegmentPaused && (ws.currentSet?.isTimed ?? false)) {
+      final remaining = ws.segmentSecondsRemaining;
+      if (remaining > 0 && remaining <= 3 && remaining != prev?.workout?.segmentSecondsRemaining) {
+        _cue(SegmentCue.countdown);
+      }
+    }
 
     // Ticking during the last 3 seconds of a rest.
     if (state.status == WorkoutBlocStatus.resting && prev?.status == WorkoutBlocStatus.resting) {
@@ -154,7 +221,7 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
         if (state.error != null) _showError(state.error!);
         break;
       case WorkoutBlocStatus.complete:
-        _vibrate(200);
+        if (!advanceCued) _vibrate(200);
         if (!_completeDialogShown) {
           _completeDialogShown = true;
           _showCompleteDialog(state);
@@ -165,6 +232,61 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
         break;
       default:
         if (state.error != null) _showError(state.error!);
+    }
+  }
+
+  /// Speaks the coach voice at each meaningful transition: every set/segment
+  /// start, the start of each rest, and the end of the workout.
+  void _announce(WorkoutBlocState? prev, WorkoutBlocState state) {
+    final voice = widget.voice;
+    final ws = state.workout;
+    if (voice == null || !widget.settings.voiceAnnouncements || ws == null) return;
+    final prevWs = prev?.workout;
+    final plan = widget.plan;
+
+    if (state.status == WorkoutBlocStatus.complete && prev?.status != WorkoutBlocStatus.complete) {
+      unawaited(voice.announceComplete());
+      return;
+    }
+    if (state.status == WorkoutBlocStatus.resting && prev?.status != WorkoutBlocStatus.resting) {
+      final seconds = ws.restDurationSeconds > 0 ? ws.restDurationSeconds : ws.restSecondsRemaining;
+      if (seconds > 0) unawaited(voice.announceRest(seconds));
+      return;
+    }
+    if (plan == null || state.status != WorkoutBlocStatus.active || ws.status != WorkoutStatus.active) {
+      return;
+    }
+    // Run mode: the overview waits for the athlete to tap START; only a
+    // running segment is a segment that has actually begun.
+    if (ws.isRunSession && !ws.isSegmentRunning) return;
+
+    final firstState = prev == null || prevWs == null;
+    final becameActive = prev?.status != WorkoutBlocStatus.active;
+    final stepChanged = prevWs?.currentSetIndex != ws.currentSetIndex;
+    final segmentStarted = ws.isSegmentRunning && !(prevWs?.isSegmentRunning ?? false);
+    if (!(firstState || becameActive || stepChanged || segmentStarted)) return;
+
+    unawaited(voice.announceStep(
+      planId: plan.id,
+      week: ws.week,
+      day: ws.day,
+      column: plan.isStrength ? ws.column : 0,
+      stepIndex: ws.currentSetIndex,
+    ));
+  }
+
+  void _cue(SegmentCue cue) {
+    if (widget.onCue != null) {
+      widget.onCue!(cue);
+      return;
+    }
+    switch (cue) {
+      case SegmentCue.countdown:
+        if (widget.settings.sound) SystemSound.play(SystemSoundType.click);
+        _vibrate(15);
+      case SegmentCue.advance:
+        if (widget.settings.sound) SystemSound.play(SystemSoundType.alert);
+        _vibrate(400);
     }
   }
 
@@ -238,7 +360,7 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
         ),
         const SizedBox(height: 8),
         Text(
-          currentSet.isPlus ? 'Minimum reps, then as many as you can' : 'Good-form pushups',
+          currentSet.isPlus ? 'Minimum reps, then as many as you can' : 'Good-form ${widget.exerciseLabel}',
           style: theme.textTheme.bodyLarge,
         ),
         const SizedBox(height: 32),
@@ -412,7 +534,7 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
       Navigator.pop(context);
       return;
     }
-    if (!state.workout!.hasAnyReps) {
+    if (!state.workout!.hasAnyReps && !state.workout!.isSegmentRunning) {
       bloc.add(const WorkoutDiscarded());
       Navigator.pop(context);
       return;
@@ -424,8 +546,11 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Leave workout?'),
         content: Text(
-          '${ws.completedSets} of ${ws.totalSets} sets done (${ws.totalReps} reps). '
-          'Save to resume from this point at your next workout slot.',
+          ws.isRunSession
+              ? '${ws.completedSets} of ${ws.totalSets} segments done. '
+                  'Save to resume from this point at your next workout slot.'
+              : '${ws.completedSets} of ${ws.totalSets} sets done (${ws.totalReps} reps). '
+                  'Save to resume from this point at your next workout slot.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, 'stay'), child: const Text('KEEP GOING')),
@@ -451,15 +576,18 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
   void _showCompleteDialog(WorkoutBlocState state) {
     final ws = state.workout;
     final extra = _extraReps(ws);
+    final isRun = ws?.isRunSession ?? false;
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title: const Text('Workout complete! 💪'),
+        title: Text(isRun ? 'Run complete! 🏃' : 'Workout complete! 💪'),
         content: Text(
-          'Total reps: ${ws?.totalReps ?? 0}\n'
-          'Best set: ${_bestSet(ws)}\n'
-          'Extra reps on the + set: ${extra >= 0 ? '+$extra' : '$extra (below minimum)'}',
+          isRun
+              ? runSummaryLine(ws!, widget.settings.units)
+              : 'Total reps: ${ws?.totalReps ?? 0}\n'
+                  'Best set: ${_bestSet(ws)}\n'
+                  'Extra reps on the + set: ${extra >= 0 ? '+$extra' : '$extra (below minimum)'}',
         ),
         actions: [
           FilledButton(
