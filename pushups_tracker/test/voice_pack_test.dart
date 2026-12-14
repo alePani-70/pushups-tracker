@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The bundled voice pack must cover every set/segment of every bundled plan,
@@ -92,5 +93,23 @@ void main() {
       total += file.lengthSync();
     }
     expect(total, greaterThan(1 * 1000 * 1000));
+  });
+
+  testWidgets('every referenced clip is in the Flutter asset bundle', (tester) async {
+    final assets = (await AssetManifest.loadFromAssetBundle(rootBundle))
+        .listAssets()
+        .toSet();
+    final missing = <String>[];
+    for (final path in clips.values.toSet()) {
+      final asset = 'assets/voice/$path';
+      if (!assets.contains(asset)) missing.add(asset);
+    }
+    expect(
+      missing,
+      isEmpty,
+      reason:
+          'pubspec.yaml must list assets/voice/clips/ (or every clip) or the '
+          'APK ships a manifest that points at missing audio',
+    );
   });
 }
