@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:audio_session/audio_session.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:just_audio/just_audio.dart';
 
@@ -60,6 +61,10 @@ class BundledVoiceCoach implements VoiceCoach {
   /// a later one (stop → setAsset → play is not reentrant).
   Future<void> _queue = Future<void>.value();
 
+  /// Bumped whenever a cue starts or is cut off, so a clip that ended only
+  /// releases the audio focus if nothing else has taken over since.
+  int _cue = 0;
+
   @override
   String get label => _label;
 
@@ -71,6 +76,7 @@ class BundledVoiceCoach implements VoiceCoach {
 
   Future<void> init() async {
     if (_ready) return;
+    await _configureSession();
     try {
       final doc = jsonDecode(await rootBundle.loadString(_manifestAsset)) as Map<String, dynamic>;
       _label = doc['label'] as String? ?? 'Coach';
@@ -85,6 +91,41 @@ class BundledVoiceCoach implements VoiceCoach {
       // ignore: avoid_print
       print('Voice pack unavailable: $error');
     }
+  }
+
+  /// Announcements are short spoken cues: request the focus the way a
+  /// navigation app does (transient, other apps may duck) instead of
+  /// `just_audio`'s default music session, which asks for permanent focus.
+  /// The focus is released in [_finishCue] when the clip ends, which is what
+  /// makes music/podcasts come back.
+  Future<void> _configureSession() async {
+    try {
+      final session = await AudioSession.instance;
+      await session.configure(const AudioSessionConfiguration(
+        avAudioSessionCategory: AVAudioSessionCategory.playback,
+        avAudioSessionCategoryOptions: AVAudioSessionCategoryOptions.duckOthers,
+        avAudioSessionMode: AVAudioSessionMode.spokenAudio,
+        androidAudioAttributes: AndroidAudioAttributes(
+          contentType: AndroidAudioContentType.speech,
+          usage: AndroidAudioUsage.assistanceNavigationGuidance,
+        ),
+        androidAudioFocusGainType: AndroidAudioFocusGainType.gainTransientMayDuck,
+        androidWillPauseWhenDucked: false,
+      ));
+    } catch (error) {
+      // No audio session (tests, unsupported platform): cues still play.
+      // ignore: avoid_print
+      print('Audio session unavailable: $error');
+    }
+  }
+
+  /// Abandons the audio focus so whatever was playing (music, a podcast)
+  /// comes back to full volume or resumes.
+  Future<void> _releaseFocus() async {
+    try {
+      final session = await AudioSession.instance;
+      await session.setActive(false);
+    } catch (_) {}
   }
 
   String _key(String planId, int week, int day, int? column, int stepIndex) =>
@@ -114,15 +155,28 @@ class BundledVoiceCoach implements VoiceCoach {
     if (!_ready || asset == null) return Future<void>.value();
     return _enqueue(() async {
       try {
+        _cue++;
+        final mine = _cue;
         await _player.stop();
         await _player.setAsset(_assetRoot + asset);
-        unawaited(_player.play());
+        unawaited(_player.play().then((_) {
+          if (_cue == mine) return _finishCue();
+        }));
       } catch (error) {
         // Audio failures are never worth interrupting a workout for.
         // ignore: avoid_print
         print('Voice announcement failed ($key): $error');
       }
     });
+  }
+
+  /// The clip finished on its own: stop the player (back to idle) and hand the
+  /// audio focus back.
+  Future<void> _finishCue() async {
+    try {
+      await _player.stop();
+    } catch (_) {}
+    await _releaseFocus();
   }
 
   Future<void> _enqueue(Future<void> Function() task) {
@@ -133,9 +187,11 @@ class BundledVoiceCoach implements VoiceCoach {
 
   @override
   Future<void> stop() async {
+    _cue++;
     try {
       await _player.stop();
     } catch (_) {}
+    await _releaseFocus();
   }
 
   @override
