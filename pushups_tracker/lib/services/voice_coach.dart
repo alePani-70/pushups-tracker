@@ -50,6 +50,11 @@ abstract class VoiceCoach {
 class BundledVoiceCoach implements VoiceCoach {
   static const String _manifestAsset = 'assets/voice/manifest.json';
   static const String _assetRoot = 'assets/voice/';
+  /// Two-note chime played when a cue's clip is missing or won't play.
+  static const String _failsafeAsset = 'assets/voice/failsafe.mp3';
+  /// Extra time past the clip's length before a cue counts as stuck.
+  static const Duration _stuckGrace = Duration(seconds: 3);
+  static const Duration _unknownLength = Duration(seconds: 4);
 
   final AudioPlayer _player = AudioPlayer();
   Map<String, String> _clips = const {};
@@ -85,7 +90,7 @@ class BundledVoiceCoach implements VoiceCoach {
           .map((key, value) => MapEntry(key, value as String));
       _ready = _clips.isNotEmpty;
     } catch (error) {
-      // A missing pack must never break a workout: the app simply stays silent.
+      // A missing pack must never break a workout: cues fall back to the chime.
       _ready = false;
       _clips = const {};
       // ignore: avoid_print
@@ -93,23 +98,22 @@ class BundledVoiceCoach implements VoiceCoach {
     }
   }
 
-  /// Announcements are short spoken cues: request the focus the way a
-  /// navigation app does (transient, other apps may duck) instead of
-  /// `just_audio`'s default music session, which asks for permanent focus.
-  /// The focus is released in [_finishCue] when the clip ends, which is what
-  /// makes music/podcasts come back.
+  /// Announcements are short spoken cues. Ask for a *transient* focus, not the
+  /// permanent one `just_audio`'s default music session requests: Android makes
+  /// the music/podcast pause for the cue and tells it to resume when the focus
+  /// is handed back in [_finishCue]. We never keep the focus between cues, so
+  /// the main audio always comes back.
   Future<void> _configureSession() async {
     try {
       final session = await AudioSession.instance;
       await session.configure(const AudioSessionConfiguration(
         avAudioSessionCategory: AVAudioSessionCategory.playback,
-        avAudioSessionCategoryOptions: AVAudioSessionCategoryOptions.duckOthers,
         avAudioSessionMode: AVAudioSessionMode.spokenAudio,
         androidAudioAttributes: AndroidAudioAttributes(
           contentType: AndroidAudioContentType.speech,
           usage: AndroidAudioUsage.assistanceNavigationGuidance,
         ),
-        androidAudioFocusGainType: AndroidAudioFocusGainType.gainTransientMayDuck,
+        androidAudioFocusGainType: AndroidAudioFocusGainType.gainTransient,
         androidWillPauseWhenDucked: false,
       ));
     } catch (error) {
@@ -120,7 +124,7 @@ class BundledVoiceCoach implements VoiceCoach {
   }
 
   /// Abandons the audio focus so whatever was playing (music, a podcast)
-  /// comes back to full volume or resumes.
+  /// resumes.
   Future<void> _releaseFocus() async {
     try {
       final session = await AudioSession.instance;
@@ -148,30 +152,76 @@ class BundledVoiceCoach implements VoiceCoach {
   Future<void> announceComplete() => _playKey('fixed|complete');
 
   @override
-  Future<void> preview() => _playKey('fixed|preview');
+  Future<void> preview() => _playKey('fixed|preview', failsafe: false);
 
-  Future<void> _playKey(String key) {
-    final asset = _clips[key];
-    if (!_ready || asset == null) return Future<void>.value();
-    return _enqueue(() async {
-      try {
-        _cue++;
-        final mine = _cue;
-        await _player.stop();
-        await _player.setAsset(_assetRoot + asset);
-        unawaited(_player.play().then((_) {
-          if (_cue == mine) return _finishCue();
-        }));
-      } catch (error) {
-        // Audio failures are never worth interrupting a workout for.
-        // ignore: avoid_print
-        print('Voice announcement failed ($key): $error');
-      }
-    });
+  Future<void> _playKey(String key, {bool failsafe = true}) {
+    final asset = _ready ? _clips[key] : null;
+    if (asset == null && !failsafe) return Future<void>.value();
+    return _enqueue(() => _runCue(key, asset, failsafe: failsafe));
   }
 
-  /// The clip finished on its own: stop the player (back to idle) and hand the
-  /// audio focus back.
+  /// Plays one cue. When the clip is missing ([asset] is null) or playback
+  /// fails, the failsafe chime takes its place, so a segment change is never
+  /// silent.
+  Future<void> _runCue(String key, String? asset, {required bool failsafe}) async {
+    final mine = _cue + 1;
+    _cue = mine;
+    var settled = false;
+
+    Future<void> settle() async {
+      if (settled) return;
+      settled = true;
+      if (_cue == mine) await _finishCue();
+    }
+
+    Future<void> tone() async {
+      if (!failsafe || _cue != mine) {
+        await settle();
+        return;
+      }
+      try {
+        await _player.stop();
+        await _player.setAsset(_failsafeAsset);
+        await _player.play();
+      } catch (error) {
+        // ignore: avoid_print
+        print('Failsafe tone failed ($key): $error');
+      }
+      await settle();
+    }
+
+    try {
+      await _player.stop();
+      if (asset == null) {
+        await tone();
+        return;
+      }
+      await _player.setAsset(_assetRoot + asset);
+      if (_cue != mine) return;
+      unawaited(_player.play().then((_) => settle(), onError: (Object error) {
+        // ignore: avoid_print
+        print('Voice announcement failed ($key): $error');
+        return tone();
+      }));
+      // A clip that loads but never finishes playing would otherwise leave the
+      // music paused: after its length plus a grace period, treat it as failed.
+      final length = _player.duration ?? _unknownLength;
+      Timer(length + _stuckGrace, () {
+        if (settled || _cue != mine) return;
+        // ignore: avoid_print
+        print('Voice announcement stalled ($key): failsafe chime');
+        unawaited(_player.stop());
+        unawaited(tone());
+      });
+    } catch (error) {
+      // ignore: avoid_print
+      print('Voice announcement failed ($key): $error');
+      await tone();
+    }
+  }
+
+  /// The cue is over (played, failed or cut off): stop the player (back to
+  /// idle) and hand the audio focus back.
   Future<void> _finishCue() async {
     try {
       await _player.stop();

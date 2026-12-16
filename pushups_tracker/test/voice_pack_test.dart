@@ -112,4 +112,12 @@ void main() {
           'APK ships a manifest that points at missing audio',
     );
   });
+
+  testWidgets('the failsafe chime ships in the asset bundle', (tester) async {
+    final assets = (await AssetManifest.loadFromAssetBundle(rootBundle))
+        .listAssets()
+        .toSet();
+    expect(assets, contains('assets/voice/failsafe.mp3'));
+    expect(File('assets/voice/failsafe.mp3').lengthSync(), greaterThan(1000));
+  });
 }
