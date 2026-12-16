@@ -5,6 +5,8 @@ import 'package:audio_session/audio_session.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:just_audio/just_audio.dart';
 
+import 'voice_log.dart';
+
 /// Speaks the workout's segment cues.
 ///
 /// The announcements are not synthesized at runtime: the chosen coach voice is
@@ -89,7 +91,9 @@ class BundledVoiceCoach implements VoiceCoach {
       _clips = (doc['clips'] as Map<String, dynamic>? ?? const {})
           .map((key, value) => MapEntry(key, value as String));
       _ready = _clips.isNotEmpty;
+      unawaited(VoiceLog.add('pack', '${_clips.length} clips · $_label'));
     } catch (error) {
+      unawaited(VoiceLog.add('pack missing', '$error'));
       // A missing pack must never break a workout: cues fall back to the chime.
       _ready = false;
       _clips = const {};
@@ -116,7 +120,9 @@ class BundledVoiceCoach implements VoiceCoach {
         androidAudioFocusGainType: AndroidAudioFocusGainType.gainTransient,
         androidWillPauseWhenDucked: false,
       ));
+      unawaited(VoiceLog.add('session', 'configured'));
     } catch (error) {
+      unawaited(VoiceLog.add('session failed', '$error'));
       // No audio session (tests, unsupported platform): cues still play.
       // ignore: avoid_print
       print('Audio session unavailable: $error');
@@ -125,11 +131,13 @@ class BundledVoiceCoach implements VoiceCoach {
 
   /// Abandons the audio focus so whatever was playing (music, a podcast)
   /// resumes.
-  Future<void> _releaseFocus() async {
+  Future<bool> _releaseFocus() async {
     try {
       final session = await AudioSession.instance;
-      await session.setActive(false);
-    } catch (_) {}
+      return await session.setActive(false);
+    } catch (_) {
+      return false;
+    }
   }
 
   String _key(String planId, int week, int day, int? column, int stepIndex) =>
@@ -156,6 +164,7 @@ class BundledVoiceCoach implements VoiceCoach {
 
   Future<void> _playKey(String key, {bool failsafe = true}) {
     final asset = _ready ? _clips[key] : null;
+    unawaited(VoiceLog.add('cue', '$key · clip ${asset ?? 'none (chime)'}'));
     if (asset == null && !failsafe) return Future<void>.value();
     return _enqueue(() => _runCue(key, asset, failsafe: failsafe));
   }
@@ -181,11 +190,14 @@ class BundledVoiceCoach implements VoiceCoach {
       settled = true;
       // ignore: avoid_print
       print('Voice announcement failed ($key): $why');
+      unawaited(VoiceLog.add(
+          'FAIL', '$key · $why · playing=${_player.playing} · ${_player.processingState.name}'));
       if (failsafe) {
         try {
           await _player.stop();
           await _player.setAsset(_failsafeAsset);
           await _player.play();
+          unawaited(VoiceLog.add('chime', key));
         } catch (error) {
           // ignore: avoid_print
           print('Failsafe chime failed ($key): $error');
@@ -202,13 +214,18 @@ class BundledVoiceCoach implements VoiceCoach {
       }
       await _player.setAsset(_assetRoot + asset);
       if (_cue != mine) return;
+      unawaited(VoiceLog.add('loaded', '$key · ${_player.duration?.inMilliseconds ?? 0} ms'));
       unawaited(_player.play().then((_) => finish(), onError: (Object error) => failed('$error')));
       // `play()` reports "playing" as soon as it is asked; if the audio session
       // can't be activated (focus denied) just_audio reverts that flag and the
       // play future never completes. Check that it really got going.
       Timer(const Duration(milliseconds: 1500), () {
         if (settled || _cue != mine) return;
-        if (!_player.playing) unawaited(failed('did not start'));
+        if (_player.playing) {
+          unawaited(VoiceLog.add('started', key));
+        } else {
+          unawaited(failed('did not start'));
+        }
       });
       // A clip that never finishes would leave the music paused: after its
       // length plus a grace period, treat it as failed too.
@@ -228,7 +245,8 @@ class BundledVoiceCoach implements VoiceCoach {
     try {
       await _player.stop();
     } catch (_) {}
-    await _releaseFocus();
+    final released = await _releaseFocus();
+    unawaited(VoiceLog.add('done', released ? 'focus released' : 'focus release failed'));
   }
 
   Future<void> _enqueue(Future<void> Function() task) {
@@ -240,6 +258,7 @@ class BundledVoiceCoach implements VoiceCoach {
   @override
   Future<void> stop() async {
     _cue++;
+    unawaited(VoiceLog.add('stopped'));
     try {
       await _player.stop();
     } catch (_) {}

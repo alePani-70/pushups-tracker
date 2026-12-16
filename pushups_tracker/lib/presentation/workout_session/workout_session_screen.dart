@@ -11,6 +11,7 @@ import '../../domain/models/plan_day.dart';
 import '../../domain/models/workout_state.dart';
 import '../../services/app_settings.dart';
 import '../../services/voice_coach.dart';
+import '../../services/voice_log.dart';
 import 'bloc/workout_bloc.dart';
 import 'run_session_view.dart';
 
@@ -53,6 +54,8 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
   bool _saving = false;
   bool _completeDialogShown = false;
   WorkoutBlocState? _previous;
+  /// Last run segment the coach had a chance to announce.
+  int? _lastVoiceIndex;
   static Future<bool>? _hasVibrator;
 
   @override
@@ -264,7 +267,22 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
     final becameActive = prev?.status != WorkoutBlocStatus.active;
     final stepChanged = prevWs?.currentSetIndex != ws.currentSetIndex;
     final segmentStarted = ws.isSegmentRunning && !(prevWs?.isSegmentRunning ?? false);
-    if (!(firstState || becameActive || stepChanged || segmentStarted)) return;
+    final asked = firstState || becameActive || stepChanged || segmentStarted;
+    // Diagnostics: a segment change that produces no announcement shows up in
+    // Settings → Coach voice log, with the reason.
+    if (ws.isRunSession && ws.isSegmentRunning && stepChanged) {
+      final last = _lastVoiceIndex;
+      if (last != null && ws.currentSetIndex > last + 1) {
+        unawaited(VoiceLog.add(
+            'skip', 'segments ${last + 1}-${ws.currentSetIndex - 1} passed without a cue'));
+      }
+      if (!asked) {
+        unawaited(VoiceLog.add('skip',
+            'step ${ws.currentSetIndex} not asked (active=$becameActive changed=$stepChanged started=$segmentStarted)'));
+      }
+    }
+    if (ws.isRunSession && ws.isSegmentRunning) _lastVoiceIndex = ws.currentSetIndex;
+    if (!asked) return;
 
     unawaited(voice.announceStep(
       planId: plan.id,

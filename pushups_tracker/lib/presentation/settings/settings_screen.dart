@@ -10,7 +10,10 @@ import '../../services/progression_service.dart';
 import '../../services/reschedule_engine.dart';
 import '../../services/session_store.dart';
 import '../../services/update_service.dart';
+import 'package:share_plus/share_plus.dart';
+
 import '../../services/voice_coach.dart';
+import '../../services/voice_log.dart';
 import '../plan_picker/plan_picker_screen.dart';
 import '../program/program_screen.dart';
 import '../schedule/schedule_screen.dart';
@@ -243,6 +246,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     'Serie dos de cinco: doce flexiones. Descanso: sesenta segundos.'),
                 enabled: widget.voice?.ready == true && !_busy,
                 onTap: () => widget.voice?.preview(),
+              ),
+              ListTile(
+                key: const ValueKey('settings-voice-log'),
+                leading: const Icon(Icons.receipt_long_outlined),
+                title: const Text('Coach voice log'),
+                subtitle: const Text('Last announcements, for troubleshooting'),
+                onTap: _showVoiceLog,
               ),
               ListTile(
                 key: const ValueKey('settings-units'),
@@ -479,6 +489,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
       messenger
           .showSnackBar(SnackBar(content: Text('Update check failed: $e')));
     }
+  }
+
+  Future<void> _showVoiceLog() async {
+    final entries = VoiceLog.entries();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Coach voice log'),
+        content: SizedBox(
+          width: 460,
+          child: entries.isEmpty
+              ? const Text('No voice activity yet.')
+              : SingleChildScrollView(
+                  child: SelectableText(
+                    VoiceLog.dump(),
+                    style: const TextStyle(fontSize: 11, fontFamily: 'monospace'),
+                  ),
+                ),
+        ),
+        actions: [
+          if (entries.isNotEmpty)
+            TextButton(
+              onPressed: () async {
+                await SharePlus.instance.share(
+                    ShareParams(text: VoiceLog.dump(), subject: 'Konatus voice log'));
+              },
+              child: const Text('SHARE'),
+            ),
+          if (entries.isNotEmpty)
+            TextButton(
+              onPressed: () async {
+                await VoiceLog.clear();
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: const Text('CLEAR'),
+            ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CLOSE')),
+        ],
+      ),
+    );
   }
 
   Future<void> _export() async {
