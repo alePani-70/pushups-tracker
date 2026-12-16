@@ -168,55 +168,57 @@ class BundledVoiceCoach implements VoiceCoach {
     _cue = mine;
     var settled = false;
 
-    Future<void> settle() async {
+    Future<void> finish() async {
       if (settled) return;
       settled = true;
       if (_cue == mine) await _finishCue();
     }
 
-    Future<void> tone() async {
-      if (!failsafe || _cue != mine) {
-        await settle();
-        return;
+    // The cue couldn't be spoken: log it, play the chime in its place, and get
+    // the music back either way.
+    Future<void> failed(String why) async {
+      if (settled || _cue != mine) return;
+      settled = true;
+      // ignore: avoid_print
+      print('Voice announcement failed ($key): $why');
+      if (failsafe) {
+        try {
+          await _player.stop();
+          await _player.setAsset(_failsafeAsset);
+          await _player.play();
+        } catch (error) {
+          // ignore: avoid_print
+          print('Failsafe chime failed ($key): $error');
+        }
       }
-      try {
-        await _player.stop();
-        await _player.setAsset(_failsafeAsset);
-        await _player.play();
-      } catch (error) {
-        // ignore: avoid_print
-        print('Failsafe tone failed ($key): $error');
-      }
-      await settle();
+      if (_cue == mine) await _finishCue();
     }
 
     try {
       await _player.stop();
       if (asset == null) {
-        await tone();
+        await failed('no clip');
         return;
       }
       await _player.setAsset(_assetRoot + asset);
       if (_cue != mine) return;
-      unawaited(_player.play().then((_) => settle(), onError: (Object error) {
-        // ignore: avoid_print
-        print('Voice announcement failed ($key): $error');
-        return tone();
-      }));
-      // A clip that loads but never finishes playing would otherwise leave the
-      // music paused: after its length plus a grace period, treat it as failed.
+      unawaited(_player.play().then((_) => finish(), onError: (Object error) => failed('$error')));
+      // `play()` reports "playing" as soon as it is asked; if the audio session
+      // can't be activated (focus denied) just_audio reverts that flag and the
+      // play future never completes. Check that it really got going.
+      Timer(const Duration(milliseconds: 1500), () {
+        if (settled || _cue != mine) return;
+        if (!_player.playing) unawaited(failed('did not start'));
+      });
+      // A clip that never finishes would leave the music paused: after its
+      // length plus a grace period, treat it as failed too.
       final length = _player.duration ?? _unknownLength;
       Timer(length + _stuckGrace, () {
         if (settled || _cue != mine) return;
-        // ignore: avoid_print
-        print('Voice announcement stalled ($key): failsafe chime');
-        unawaited(_player.stop());
-        unawaited(tone());
+        unawaited(failed('stalled'));
       });
     } catch (error) {
-      // ignore: avoid_print
-      print('Voice announcement failed ($key): $error');
-      await tone();
+      await failed('$error');
     }
   }
 
