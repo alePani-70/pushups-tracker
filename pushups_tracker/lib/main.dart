@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'data/database.dart';
 import 'data/plan_repository.dart';
@@ -21,6 +22,9 @@ import 'presentation/workout_session/workout_session_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Portrait only: the screens are designed for it and the workout UI breaks
+  // on its side. A landscape layout is a separate future feature.
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
   final db = AppDatabase();
   final planRepo = PlanRepository();
