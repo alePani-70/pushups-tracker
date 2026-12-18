@@ -1,365 +1,190 @@
-# Konatus para Wear OS: plan de implementación
+# Konatus Watch — plan de implementación v2 (companion de un solo workout)
 
-> Estado: **borrador para revisión de Ale** · fecha: 2026-12-09 · spec: [`spec.md`](spec.md) (los IDs `US-n`, `AC-n.m` y `Dn` refieren a ese documento).
-> Baseline del teléfono: Konatus 1.1.3 (`1492a80`), Drift `schemaVersion => 4`, firma con `~/.android/debug.keystore` (SHA-256 `98:77:DB:FC:…:1B:1B:7B`).
-> Esfuerzo en **días-persona efectivos** (un día ≈ 5–6 h de trabajo enfocado con agente). Los rangos incluyen tests.
+> Estado: **vigente** · reescrito 2026-12-17. Reemplaza el plan standalone del 2026-12-09.
+> Spec: [`spec.md`](spec.md). Diseño: [`design/astra-watch-screens.html`](design/astra-watch-screens.html).
+> Baseline del teléfono: Konatus 1.1.5 (`028764d`), Drift `schemaVersion => 4`, release firmado con `~/.android/debug.keystore` (SHA-256 `98:77:DB:FC:…:1B:1B:7B`).
+> Alcance v1: workouts de intervalos de running (`couch_to_5k`), un workout a la vez en el reloj, voz de Dalia por Bluetooth, Repeat = tramo anterior, Cancel en Pause con Start over / Not today.
 
 ---
 
 ## Resumen de fases
 
-| Fase | Nombre | Días | Depende de | Entregable principal |
-|---|---|---|---|---|
-| **F0** | Spikes de viabilidad | 3–5 | Respuestas a D1, D2 | Informe de spikes + decisión go/no-go |
-| **F1** | Esqueleto del proyecto Wear + build/firma | 2–3 | F0 | APK del reloj instalable, firmado igual que el teléfono, con planes bundleados |
-| **F2** | Dominio Kotlin puro (planes, reducer, routing, protocolo) | 5–7 | F1 | Librería de dominio con tests de paridad contra Dart |
-| **F3** | Persistencia local, timers y servicio de sesión | 3–5 | F2 | Sesión que sobrevive a kill/reinicio; alarmas; FGS + Ongoing Activity |
-| **F4** | UI Compose for Wear | 5–7 | F3 | Todas las pantallas de la spec §8 funcionando sin sync (snapshot de prueba) |
-| **F5** | Puente del lado teléfono (Kotlin + Flutter + Drift v5) | 5–7 | F2 (esquemas), puede ir en paralelo con F3/F4 | Release del teléfono que recibe, aplica y publica snapshot |
-| **F6** | Sync de punta a punta | 3–5 | F4, F5 | Outbox/acks/idempotencia/conflictos funcionando entre dos dispositivos |
-| **F7** | Hardening, batería, prueba de campo, release | 3–4 | F6 | `konatus-wear-v0.1.0` + release del teléfono, instalados y verificados |
-| | **Total** | **29–43** | | |
-
-```
-F0 ──► F1 ──► F2 ──┬──► F3 ──► F4 ──┐
-                   │                ├──► F6 ──► F7
-                   └──► F5 ─────────┘
-```
-
----
-
-## F0 · Spikes de viabilidad (3–5 días)
-
-Objetivo: matar los riesgos bloqueantes **antes** de escribir producto. Todo el código de F0 es descartable y vive fuera del árbol final (`wear-spikes/` en scratch o una rama `spike/wear-*` que no se mergea).
-
-### Tareas
-
-1. **Respaldo del keystore (½ h, primero de todo).** Copia cifrada de `~/.android/debug.keystore` fuera de la Mac; registrar en el repo (`docs/wear-os/`) sólo el fingerprint SHA-256, nunca el archivo.
-2. **Entorno Wear.** Hoy no hay system images ni AVDs (`~/Library/Android/sdk/system-images` vacío; `emulator -list-avds` sin salida). Instalar una imagen Wear OS API 34–36 (Wear OS 5/6, arm64) + crear AVD redondo y uno cuadrado; para el target real, el Galaxy Watch 6/7 de Ale con Wear OS 6.0. Emparejar emulador Wear ↔ teléfono (Wear OS app / Galaxy Wearable, `adb forward tcp:5601 tcp:5601` para emulador ↔ teléfono físico).
-3. **Spike Data Layer con mismo paquete + firma (el crítico).**
-   - Dos apps mínimas nativas (teléfono y reloj) con un paquete de prueba **idéntico en ambos lados**, `com.apanizza.pushups_tracker.spike` (para no pisar la app real de Ale), firmadas con el mismo debug keystore. La regla que se valida es la misma: mismo paquete + misma firma. Al final del spike, un smoke test con el paquete real (`com.apanizza.pushups_tracker`) sólo del lado reloj contra un build de debug del teléfono que incluya un listener mínimo, en el emulador de teléfono, no en el teléfono de Ale. Verifica: `putDataItem` reloj → teléfono, `MessageClient`, `CapabilityClient`, `WearableListenerService` despertando con la app del teléfono **cerrada** (force-stop no cuenta: Android bloquea listeners tras force-stop; probar con swipe desde recientes y con reinicio).
-   - Control negativo: firmar el lado reloj con otra key → confirmar que **no** llega nada (para reconocer el síntoma después).
-   - Medir latencia de entrega con `setUrgent()` por BT, por Wi-Fi y con el teléfono en otra red (cloud relay).
-   - Probar `getDataItems(snapshot)` desde un reloj recién instalado con el teléfono **apagado** (¿el DataItem ya replicado aparece?).
-4. **Spike sesión en background.** En el reloj real: FGS + Ongoing Activity con tipo `health` (y permiso `ACTIVITY_RECOGNITION`) vs `specialUse`; alarma exacta a +90 s con pantalla apagada y ambient; verificar háptica con desvío ≤ 2 s; matar el proceso y verificar que la alarma igual vibra. Probar `AmbientLifecycleObserver`.
-5. **Spike sensores (D5, sólo captura, 1 día).** App que graba acelerómetro + giroscopio a 50 Hz a CSV (`timestamp, ax, ay, az, gx, gy, gz, label`), con botón de "marca de rep" para el ground truth tocado por un tercero. Grabar ≥ 5 sets de flexiones y ≥ 5 de dominadas + 3 ventanas de "descanso con movimiento". Script Python offline (pasa-banda + picos) para un primer número de precision/recall. **No** se integra nada al producto.
-6. **Spike Compose for Wear.** Confirmar versión estable de `androidx.wear.compose` (Material 3 for Wear o M2.5), rotary input en el reloj de Ale (corona/bisel), `SwipeDismissableNavHost` con dismiss deshabilitable.
-
-### Entregables
-
-- `docs/wear-os/spikes-report.md` con: matriz de resultados, latencias, tipo de FGS elegido, versión de librerías fijadas, gráfico/tabla de la señal de sensores y recomendación go/no-go para auto-conteo v2.
-- AVDs creados y documentados (nombres, API).
-
-### Acceptance criteria
-
-| # | Criterio | Cómo se verifica |
-|---|---|---|
-| F0-1 | Un DataItem urgente del reloj llega al `WearableListenerService` del teléfono con la app del teléfono no abierta, en < 10 s por BT. | Log del listener + timestamp en ambos lados. |
-| F0-2 | Con firma distinta, el mensaje **no** llega y `CapabilityClient` no ve el nodo. | Log. |
-| F0-3 | La alarma de fin de descanso vibra con pantalla apagada y con el proceso muerto, desvío ≤ 2 s en 10 de 10 intentos. | Cronómetro + logcat. |
-| F0-4 | Ongoing Activity visible en la esfera y en recientes; tocarla vuelve a la pantalla de sesión. | Screenshot del reloj. |
-| F0-5 | Hay un CSV etiquetado de ≥ 10 sets y un número preliminar de precision/recall. | Archivo + tabla en el informe. |
-| F0-6 | Keystore respaldado y fingerprint registrado. | Checklist. |
-
-### Riesgos
-
-- El teléfono de Ale tiene Play services pero la app del teléfono es sideload: el Data Layer no depende de Play Store, pero **sí** de Play services en ambos lados; si el reloj es de un OEM sin Play services (raro en Wear OS 3+), el proyecto entero cambia.
-- Galaxy Watch: el emparejamiento usa Galaxy Wearable; el emulador no reproduce sus restricciones de batería → la prueba F0-3 tiene que ser en el reloj real.
-- Si F0-1 falla de manera irrecuperable, **parar**: la alternativa (sync por red local/HTTP propio o por archivo) es otro proyecto.
-
----
-
-## F1 · Esqueleto del proyecto Wear + build/firma (2–3 días)
-
-### Tareas
-
-1. Crear proyecto Gradle (Kotlin DSL, version catalog) en **`/Users/apanizza/pushups-tracker/wear/`** (D12): módulo `:app` (UI + Android) y módulo `:core` (Kotlin/JVM puro: dominio + protocolo, testeable sin Android).
-2. `applicationId = "com.apanizza.pushups_tracker"`, `android:label="Konatus"`, `minSdk = 30`, `targetSdk`/`compileSdk` según F0; `<uses-feature android:name="android.hardware.type.watch"/>`; meta-data `com.google.android.wearable.standalone = true`.
-3. **Planes bundleados desde una sola fuente:** tarea Gradle `copyPlans` (antes de `mergeAssets`) que copia `../pushups_tracker/assets/plans/*.json` a `build/generated/assets/plans/` y genera `plans_index.json` (`{planId: {file, sha256}}`) leyendo `manifest.json`. **No** se commitea una copia de los JSON dentro de `wear/`.
-4. Firma: `signingConfigs` que usa `android/key.properties` del teléfono si existe (mismo criterio que `pushups_tracker/android/app/build.gradle.kts`) y si no `~/.android/debug.keystore`. Así ambos APK siempre firman igual.
-5. Script `wear/tool/verify_signing.sh`: corre `apksigner verify --print-certs` sobre el APK del teléfono y el del reloj y falla si los SHA-256 difieren.
-6. Íconos: derivar de `icon_master_1024.png` (raíz del repo) a los tamaños Wear.
-7. `README` corto en `wear/` con comandos de build e instalación.
-
-### Entregables
-
-- `wear/` compilando `./gradlew :app:assembleRelease`.
-- APK instalado en el emulador Wear y en el reloj real mostrando una pantalla "Hello Konatus" con la lista de planes leídos del asset y sus hashes.
-
-### Acceptance criteria
-
-| # | Criterio |
-|---|---|
-| F1-1 | `verify_signing.sh` imprime el mismo SHA-256 (`98:77:DB:FC…`) para `pushups_tracker/build/app/outputs/flutter-apk/app-release.apk` y para el APK del reloj. |
-| F1-2 | `apkanalyzer manifest application-id` da `com.apanizza.pushups_tracker` en ambos. |
-| F1-3 | Cambiar un byte de `pushups_tracker/assets/plans/pullups_50.json` y recompilar cambia el hash de `pullups_50` en `plans_index.json` y en pantalla. |
-| F1-4 | El APK del reloj se instala con `adb install -r` en el reloj real por Wi-Fi debugging. |
-
-### Riesgos
-
-- Instalar el APK del reloj (mismo package) en el **teléfono** por error lo reemplazaría: `verify` + `<uses-feature watch required=true>` impiden la instalación en teléfono; documentarlo igual.
-- Versiones de AGP/Kotlin distintas a las del proyecto Flutter: al ser proyecto separado no colisionan.
-
----
-
-## F2 · Dominio Kotlin puro (5–7 días)
-
-Todo en `:core` (sin Android), con tests JVM rápidos.
-
-### Tareas
-
-1. **Modelos de plan** con `kotlinx.serialization` que reflejan **exactamente** el schema v2 de `lib/data/plan.dart`: `version`, `id`, `name`, `description?`, `source?`, `kind`, `unit`, `exercise{singular,plural}`, `notes?`, `initialTest?` (se parsea opaco; el reloj no lo usa), `weeks[{week, columnLabels?, days[{restSeconds?, notes?, steps[]}]}]`, `exhaustionTests[{id, afterWeek, …}]`, `finalTest?{goal, …}`. Steps polimórficos por `type` (`set` / `segment`). Validación igual a `Plan._validate` (mismos mensajes de error en espíritu).
-2. **`planFor(week, day, column)`** idéntico a Dart: clamp de columna a `1..columnCount(week)`, `column = null` sin columnas, `restSeconds` default 60/0, `RepStep`/`RunSegmentStep`, `shortDescription`, `metaLine`, `summary` con colapso de patrón repetido (`×N`), `estimatedMinutes` con paces nominales 600/390/300 s/km.
-3. **Routing**: port de `RoutingEngine.routeWorkoutCompletion` (sólo eso: `next_day`, `next_week`, `exhaustion_test`, `final_test`, `completed`). Los tests no se portan.
-4. **Reducer de sesión**: `reduce(state: WorkoutState, event: Event, now: Instant): Pair<WorkoutState, List<Effect>>` espejo de `WorkoutBloc` (eventos de la tabla §5.9 de la spec). Effects: `ScheduleAlarm(at, kind)`, `CancelAlarms`, `Haptic(pattern)`, `PersistActive`, `Finish(result)`. Incluye `_catchUp`, `_segmentElapsed`, `_withSegmentDisplay`, restore con catch-up, la regla de 0 reps (como *effect* de confirmación en UI, no en reducer) y la regla de skip de descanso de D6 (como guarda configurable).
-5. **Protocolo**: data classes `Snapshot`, `SessionResult`, `Ack`, `SyncRequest` (§6.4 de la spec) con `schema = 1`, `ignoreUnknownKeys`, tests de round-trip y de compatibilidad hacia adelante (campo desconocido no rompe).
-6. **Fixtures de paridad Dart ↔ Kotlin.** Formato JSON: `{plan, week, day, column, clockStart, events: [{atMs, type, args}], expected: {status, currentSetIndex, sets[...]}}`.
-   - Generador en Dart: test nuevo en `pushups_tracker/test/wear_parity_fixtures_test.dart` que corre cada escenario con `WorkoutBloc` y clock inyectable (ya existe `clock:` en el constructor) y escribe/valida `pushups_tracker/test/fixtures/wear_parity/*.json`.
-   - Consumidor en Kotlin: test en `:core` que lee esos mismos archivos (path relativo `../pushups_tracker/test/fixtures/wear_parity/`) y compara.
-   - Escenarios mínimos: fuerza completa; set con 0 reps; `+15 s`; skip de descanso; BACK durante descanso; BACK/SKIP de set con taps; restore en descanso vencido; run timed con catch-up de 10 min; pausa/reanudar; distancia con `Done`; `END EARLY`; BACK durante segmento corriendo; último paso salteado.
-   - Paridad de planes: para **todos** los `(plan, week, day, column)` de los 3 planes, Dart y Kotlin producen la misma lista de `(unit, prescribed, isPlus, pace)` y el mismo `restSeconds`.
-
-### Entregables
-
-- `:core` con cobertura de reducer/routing/serialización.
-- Fixtures de paridad commiteadas y corriendo en ambos test suites.
-
-### Acceptance criteria
-
-| # | Criterio |
-|---|---|
-| F2-1 | Los 3 planes reales parsean en Kotlin; un plan con `durationSec` y `distanceM` a la vez falla con error que nombra plan y path. |
-| F2-2 | Paridad de planes: 100 % de los días × columnas coinciden (test generado). |
-| F2-3 | Paridad de reducer: todos los escenarios de fixtures pasan en Dart (`flutter test`) y en Kotlin (`./gradlew :core:test`). |
-| F2-4 | Routing Kotlin = Dart para cada `(plan, week, lastDay)` (incluye `exhaustion_test` tras semanas 2/4/5 en fuerza y `completed` tras la 12 del 5K). |
-| F2-5 | Round-trip de `SessionResult` y `Snapshot` sin pérdida; JSON con campo extra se acepta. |
-| F2-6 | `flutter analyze` sigue en 0 issues y la suite del teléfono sigue verde tras sumar el test de fixtures. |
-
-### Riesgos
-
-- Divergencias sutiles (redondeos `ceil` de countdown, `inSeconds` truncado, orden de effects). Mitigación: fixtures primero (TDD), port después.
-- El test de fixtures es el único cambio de F2 en el árbol del teléfono; no toca `lib/`.
-
----
-
-## F3 · Persistencia local, timers y servicio de sesión (3–5 días)
-
-### Tareas
-
-1. **Room** `konatus_wear.db`:
-   - `snapshot` (1 fila: `rev`, `json`, `receivedAt`);
-   - `local_position` (1 fila: `planId`, `week`, `day`, `column`, `provisional`, `basedOnRev`, `gate` nullable);
-   - `active_session` (1 fila: `sessionId`, `stateJson`, `baseJson`, `updatedAt`) — equivalente a `SessionStore`;
-   - `outbox` (`sessionId` PK, `seq`, `payloadJson`, `state` pending|sent|received|applied|rejected|recorded_only|duplicate, `attempts`, `lastError`, `createdAt`, `updatedAt`).
-   - Migraciones con `exportSchema = true` desde el día 1.
-2. **`SessionRepository`**: `start(nextUp)`, `dispatch(event)`, `finish(status)` — `finish` en **una transacción**: insert outbox + avance de `local_position` con el routing local (si hay gate, `gate = exhaustion_test|final_test|completed`) + delete `active_session`.
-3. Persistencia de la sesión activa con la misma política que `_shouldSnapshot` (no escribir por ticks de display).
-4. **Alarmas**: `AlarmScheduler` que traduce effects `ScheduleAlarm` a `AlarmManager` exactas (fin de descanso; cadena de fines de segmentos timed hasta el próximo segmento por distancia, como `_scheduleSegmentAlerts`); `BroadcastReceiver` que vibra y, si la app está viva, despacha `Ticked(now)`.
-5. **`WorkoutSessionService`** (FGS del tipo elegido en F0) + Ongoing Activity con status dinámico.
-6. Restore al arrancar: si hay `active_session`, `Restored` + catch-up y navegación directa a la sesión.
-
-### Entregables
-
-- Sesión real controlada desde una UI de debug mínima (botones crudos) que sobrevive a kill y reboot.
-
-### Acceptance criteria
-
-| # | Criterio |
-|---|---|
-| F3-1 | (= AC-9.1) `adb shell am kill com.apanizza.pushups_tracker` en set, descanso y segmento → al reabrir, mismo estado (o avanzado por catch-up). |
-| F3-2 | (= AC-9.2) `adb reboot` con 2 resultados en outbox → siguen ahí. |
-| F3-3 | (= AC-3.2) Fin de descanso vibra con pantalla apagada, desvío ≤ 2 s. |
-| F3-4 | `finish()` es atómico: un fallo simulado entre insert y update deja la DB como antes (test Robolectric). |
-| F3-5 | Tras completar el último día de la semana 2 de `pushups_100`, `local_position.gate = exhaustion_test`. |
-
-### Riesgos
-
-- Restricciones de alarmas exactas (`SCHEDULE_EXACT_ALARM` / `USE_EXACT_ALARM`) según API; el teléfono ya declara ambos permisos, replicar el criterio y validarlo en F0.
-- Doze en reloj: `setExactAndAllowWhileIdle` tiene cuotas; con un FGS activo no debería afectar.
-
----
-
-## F4 · UI Compose for Wear (5–7 días)
-
-### Tareas
-
-1. Tema Aurora para Wear: `ColorScheme` desde los tokens dark de `design/round1/aurora/tokens.json` con fondo `#000000`; `Brush` del gradiente (`#8B6CFF`, `#3CC8F5`, `#6AF0C8`; stops 0/0.55/1) sólo para acciones que avanzan y arcos de progreso; colores de pace = `PaceStyle`. Sin colores hardcodeados fuera del tema (misma regla que `app_theme.dart`).
-2. Pantallas (spec §8): Router, Link/Sync, Home/Next Up, Set (modos *Confirmar objetivo* y *Contador en vivo*), Rest, Segment (ready/running/paused, timed/distance), menú de sesión (Back, Skip, End segment now, End workout), diálogos (0 reps, End workout, Discard), Summary, Gate, Sync status, Settings (modo de conteo, hápticas).
-3. Rotary input (corona/bisel) para ajustar reps y scrollear listas cuando el hardware lo tenga; en Galaxy Watch 6/7 estándar (sin bisel físico) el ajuste va con `+`/`−` en pantalla y el scroll táctil; hápticas de detent cuando haya rotary.
-4. Ambient: layouts alternativos (hora de fin en lugar de countdown).
-5. Accesibilidad: semantics, targets, `fontScale`.
-6. Snapshot de prueba inyectable (debug build) para trabajar sin teléfono.
-7. Screenshots de referencia redondo/cuadrado (Compose preview + emulador) en `docs/wear-os/screens/`.
-
-### Entregables
-
-- App usable de punta a punta **sin sync** con un snapshot de prueba (fuerza y 5K).
-
-### Acceptance criteria
-
-| # | Criterio |
-|---|---|
-| F4-1 | AC-1.1, AC-1.2, AC-1.4, AC-2.1…2.4, AC-3.3, AC-4.1…4.3, AC-5.1…5.5, AC-6.1, AC-6.3, AC-10.1…10.3 de la spec pasan en emulador redondo. |
-| F4-2 | Compose UI tests: flujo completo de fuerza (5 sets) y de un día del 5K, con clock fake. |
-| F4-3 | Ningún texto se corta en AVD redondo pequeño (~192 dp) con `fontScale` 1.3. |
-| F4-4 | TalkBack anuncia set, objetivo y conteo. |
-| F4-5 | En ambient no hay gradientes ni áreas rellenas (inspección de screenshot). |
-
-### Riesgos
-
-- Espacio en pantalla para Back/Skip + Done (spec §8.4): si no entra cómodo, Back/Skip pasan al menú de sesión. Validar en el reloj real con Ale antes de cerrar F4 (regla vigente: la ubicación de acciones visibles la decide Ale; llevar 2–3 opciones con capturas).
-
----
-
-## F5 · Puente del lado teléfono (5–7 días)
-
-Puede empezar apenas F2 congela los esquemas del protocolo. Todo cambio en el teléfono sigue el flujo de siempre del repo: `flutter analyze` en 0 issues y suite completa verde antes de cualquier build.
-
-### Tareas
-
-1. **Refactor sin cambio de comportamiento:** extraer de `WorkoutBloc._onSaved` la persistencia + progresión a `lib/services/workout_recorder.dart` (`recordSession(...)`), y que el Bloc lo use. Gate: los tests existentes (`workout_bloc_test.dart`, `repeat_workout_test.dart`, `run_mode_test.dart`, `progression_service_test.dart`) pasan sin modificarse.
-2. **Drift schema v5** (D3): `workouts.client_uuid` (`TEXT NULL`, índice único) y `workouts.source` (`TEXT NOT NULL DEFAULT 'phone'`). `onUpgrade`: `if (from < 5)` con `addColumn` + `createIndex`, respetando el pitfall de columnas creadas por `createTable` en upgrades desde < 3. `dart run build_runner build --delete-conflicting-outputs`. Test de fixture v4 → v5 en `migration_test.dart`.
-3. **`applyWatchResult`** en `WorkoutRecorder` con el algoritmo de la spec §6.7 (dedupe, validación, persistencia, progresión condicionada a la base, outcomes `applied | recorded_only | duplicate | rejected`).
-4. **Kotlin**: `KonatusWearListenerService`, `WearInbox`, `WearSnapshotStore`, `WearBridge` (MethodChannel `com.apanizza.konatus/wear`), registro en `MainActivity.configureFlutterEngine`, manifest (service + intent-filters), `res/values/wear.xml` (`konatus_phone_v1`), dependencia `play-services-wearable` en `android/app/build.gradle.kts`. Hash SHA-256 de los assets de planes en Kotlin.
-5. **Dart**: `lib/services/wear_sync_service.dart` (drenar inbox, aplicar en orden `(startedAt, seq)`, `markApplied`, construir y publicar snapshot). Hooks: `main()`, `AppLifecycleState.resumed` (junto a `_loadData` del dashboard) y final de `RescheduleEngine.rebuildSchedule`. En iOS el servicio es no-op (`Platform.isAndroid`).
-6. **UI del teléfono** mínima: banner en Home para `recorded_only` y para "N workouts from your watch applied"; en Settings → About: estado del reloj (nodo, capability, último ack). Sin otras pantallas nuevas.
-7. Release del teléfono con bump de versión (`pubspec.yaml` + tag `vX.Y.Z`), siguiendo `references/release-and-ota.md` del skill (asset `…arm64-v8a.apk`, misma firma).
-
-### Entregables
-
-- Release del teléfono que: recibe resultados con la app cerrada, los aplica al abrir, publica snapshot tras cada cambio de posición.
-
-### Acceptance criteria
-
-| # | Criterio |
-|---|---|
-| F5-1 | Suite completa verde, `flutter analyze` 0 issues; los tests previos no se modificaron para el refactor. |
-| F5-2 | Migración v4 → v5 con fixture: filas previas intactas, `source = 'phone'`, `client_uuid = null`. |
-| F5-3 | Test: aplicar el mismo `SessionResult` 3 veces → 1 fila en `workouts`, outcomes `applied`, `duplicate`, `duplicate`. |
-| F5-4 | Test: base que coincide → posición avanza igual que si el Bloc hubiera guardado (comparar `plan_states` y slots con un escenario espejo hecho vía Bloc). |
-| F5-5 | Test: base vieja → workout en historial, posición intacta, outcome `recorded_only`. |
-| F5-6 | Test: `incomplete` aplicado → slot con `resumeWorkoutId` primero en el backlog. |
-| F5-7 | Test: resultado de un plan pausado → filas con su `planId`, sin tocar el plan activo. |
-| F5-8 | Con la app del teléfono cerrada (no force-stopped), un DataItem de prueba (`adb` + app de debug del reloj) aparece en `filesDir/wear/inbox/` y el reloj recibe ack `received`. |
-| F5-9 | Después de completar un workout en el teléfono, el DataItem `/konatus/v1/snapshot` tiene la nueva posición (`rev` mayor). |
-
-### Riesgos
-
-- `rebuildSchedule` se llama en tests sin binding de plataforma: el hook tiene que ser inyectable (no-op en tests) para no romper ~170 tests.
-- `force-stop` desactiva el listener hasta que el usuario abre la app: documentar en la pantalla de estado.
-- El refactor del Bloc toca el camino más sensible de la app; hacerlo en un commit aislado y verificarlo en el teléfono antes de seguir.
-
----
-
-## F6 · Sync de punta a punta (3–5 días)
-
-### Tareas
-
-1. **Reloj**: `KonatusWatchListenerService` (snapshot, ack) que persiste en Room aun con la app cerrada; capability `konatus_watch_v1`.
-2. **Outbox state machine**: `pending → sent` (put DataItem) → `received` (ack) → `applied|recorded_only|duplicate|rejected` (ack/snapshot.applied) → `deleteDataItems(/result/<id>)` → purga a los 7 días.
-3. **Sync-on-connect**: al abrir la app, en `onCapabilityChanged` y en `onPeerConnected` equivalente: `getDataItems(snapshot)`, `/sync-request`, re-put idempotente de pendientes.
-4. Aplicación del snapshot: reemplaza `local_position` (descarta provisional) salvo durante una sesión activa (se aplica al terminar).
-5. Drift de planes: comparar `snapshot.plans` con `plans_index.json`; si difiere, limitar a `nextUp.steps` y mostrar aviso.
-6. Pantalla de Sync status con estados reales y `/ping`.
-
-### Entregables
-
-- Reloj + teléfono sincronizando todos los casos de la spec §6.5 y §6.8.
-
-### Acceptance criteria (pruebas manuales guionadas + automatizadas donde se pueda)
-
-| # | Escenario | Resultado esperado |
-|---|---|---|
-| F6-1 | Online, app del teléfono abierta: terminar sesión en el reloj. | `Applied` en el reloj en < 30 s; Home del teléfono muestra la nueva posición. |
-| F6-2 | App del teléfono cerrada. | Reloj `Delivered · open Konatus…`; al abrir el teléfono se aplica y el reloj pasa a `Applied`. |
-| F6-3 | BT apagado en el teléfono, 3 sesiones en el reloj (W1·D1..D3 de `pushups_100`), reconectar. | (= AC-7.1/7.2) Se aplican en orden; posición final = W2·D1. |
-| F6-4 | Cortar BT en medio del put y reconectar 5 veces. | (= AC-7.3) 1 fila en `workouts`. |
-| F6-5 | Mismo día en teléfono y reloj. | Uno `applied`, otro `recorded_only`; banner en el teléfono. |
-| F6-6 | Cambiar de plan en el teléfono con un resultado pendiente. | `recorded_only (plan_switched)`; snapshot nuevo con el otro plan en el reloj. |
-| F6-7 | Gate: completar W2·D3 en el reloj offline. | Reloj muestra `Exhaustion test due — continue on your phone`; al sincronizar, el teléfono tiene `pendingTest = ET1`. |
-| F6-8 | Reloj recién instalado, teléfono apagado pero ya había publicado snapshot. | [Según resultado de F0] Home muestra el snapshot replicado, o la pantalla de vinculación. |
-| F6-9 | Snapshot llega durante una sesión. | La sesión no se interrumpe; aviso en el resumen si la base cambió. |
-| F6-10 | APK del reloj con un plan modificado (drift). | Sólo permite `nextUp`; aviso de actualizar. |
-
-### Riesgos
-
-- Entrega del Data Layer no determinista en tiempos (cloud relay); los AC usan "eventualmente + tiempo máximo razonable" medido en F0.
-- Bugs de ordenamiento si el reloj cambia de hora: `seq` monotónico desempata.
-
----
-
-## F7 · Hardening, batería, prueba de campo y release (3–4 días)
-
-### Tareas
-
-1. **Batería**: `adb shell dumpsys batterystats --reset` → sesión real → `dumpsys batterystats` en el reloj. Fuerza 15 min y 5K 35 min.
-2. **Prueba de campo**: Ale hace 1 sesión real de `pushups_100` (o `pullups_50`) y 1 del 5K sólo con el reloj, con el teléfono lejos; registrar fricciones.
-3. Ajustes de UX surgidos de la prueba (cupo: 1 día).
-4. Revisión de logs, `StrictMode` en debug, ANR/crash checks.
-5. **Build y release**:
-   - Teléfono: según `references/release-and-ota.md` (bump, analyze + test, `flutter build apk --release --target-platform=android-arm64`, renombrar a `konatus-vX.Y.Z-arm64-v8a.apk`, `apksigner`, tag, `gh release create`).
-   - Reloj: `./gradlew :app:assembleRelease`, renombrar a `konatus-wear-v0.1.0.apk` (sin `arm64-v8a` en el nombre para que el updater del teléfono **nunca** lo elija: `update_service.dart` busca assets que contengan `arm64-v8a` y cae a "universal" y "cualquier `.apk`" — ver riesgo), `verify_signing.sh`, adjuntarlo al mismo release (D11).
-   - Instalación: teléfono vía OTA o `adb install -r`; reloj vía `adb install -r` por Wi-Fi debugging.
-6. Docs: actualizar `spec.md` con lo que cambió, `docs/wear-os/runbook.md` (instalar, emparejar, diagnosticar sync), y el skill `pushups-tracker-app` con los pitfalls aprendidos.
-
-### Acceptance criteria
-
-| # | Criterio |
-|---|---|
-| F7-1 | Batería dentro de los objetivos de la spec §8.12 (o desvío documentado y aceptado por Ale). |
-| F7-2 | Prueba de campo completada sin pérdida de datos; ambas sesiones `Applied` y visibles en el historial del teléfono. |
-| F7-3 | `apksigner` muestra el mismo cert en ambos APK publicados; el teléfono actualiza por OTA sin reinstalar. |
-| F7-4 | El updater del teléfono sigue eligiendo el APK del teléfono (test de `update_service_test.dart` con un release que tenga ambos assets). |
-| F7-5 | Runbook probado por segunda vez desde cero en el emulador. |
-
-### Riesgos
-
-- **Updater del teléfono y asset del reloj en el mismo release:** el picker cae a "cualquier `.apk`" si no encuentra `arm64-v8a`; mientras el APK del teléfono siempre se llame `…arm64-v8a.apk` no hay problema, pero conviene un test explícito (F7-4) o publicar el APK del reloj en un release separado.
-- La prueba de campo puede destapar que el conteo en el reloj no es cómodo → D4 se revisa con datos.
-
----
-
-## Estrategia de testing (transversal)
-
-| Nivel | Qué | Dónde | Fase |
+| Fase | Nombre | Días | Entregable |
 |---|---|---|---|
-| Unit (JVM) | Parser de planes, `planFor`, routing, reducer (todas las transiciones de §5), effects de alarmas, serialización y compatibilidad del protocolo, state machine del outbox | `wear/core/src/test/` | F2, F6 |
-| Paridad | Fixtures JSON generadas por `WorkoutBloc` y consumidas por el reducer Kotlin; paridad de `planFor` para todos los días×columnas | `pushups_tracker/test/fixtures/wear_parity/` + tests en ambos lados | F2 (y cada vez que cambie el Bloc) |
-| Unit (Dart) | `applyWatchResult`: dedupe, base coincide/no coincide, incompleto → resume, plan pausado, plan drift, orden de aplicación; migración v4→v5 con fixture | `pushups_tracker/test/` | F5 |
-| Room/Robolectric | Transacción de `finish`, migraciones Room, restore | `wear/app/src/test/` | F3 |
-| UI (emulador Wear) | Flujos de fuerza y run, diálogos, ambient, a11y | `wear/app/src/androidTest/` | F4 |
-| Integración 2 dispositivos | Escenarios F6-1…F6-10 (guionados, con checklist y logs) | emulador Wear + teléfono real | F6 |
-| Robustez | Kill/reboot, BT on/off en loop, cambio de hora, batería baja | reloj real | F3, F6, F7 |
-| Batería | `dumpsys batterystats` | reloj real | F7 |
-| Regresión teléfono | Suite completa + `flutter analyze` 0 issues en cada cambio del teléfono | `pushups_tracker/` | F2, F5, F7 |
+| **F0** | Spikes de viabilidad | 1–2 | Data Layer con mismo package/firma, audio BT desde el reloj, timers/FGS/alarmas; go/no-go |
+| **F1** | Proyecto `wear/` + build/firma + assets de voz | 1–2 | APK Wear instalable, firmado igual que Konatus, con clips `couch_to_5k` bundleados |
+| **F2** | Dominio, sesión, persistencia y UI del reloj | 4–6 | Reloj ejecutando un workout completo sin teléfono, con voz y controles |
+| **F3** | Puente del teléfono + sync | 4–6 | Teléfono publica workout, recibe/aplica resultado, publica siguiente; Drift v5 |
+| **F4** | Prueba de punta a punta, campo y release | 2–3 | `konatus-wear-v0.1.0` + release del teléfono, sync real verificada |
+| | **Total** | **12–19** | |
 
-Regla: un test que maneje **el camino real** (empezar sesión → completar pasos → terminar → aplicar en el teléfono → snapshot nuevo) es obligatorio; no alcanza con que los esquemas parseen (pitfall ya vivido con el formato v2 de planes).
-
----
-
-## Qué NO se implementa en v1
-
-- Onboarding, perfil, schedule, elección/cambio/pausa de plan en el reloj.
-- Test inicial, tests de agotamiento (ET1–ET3) y test final en el reloj (sólo pantalla de gate).
-- Historial, gráficos, progreso, export en el reloj (sí se guardan resultados para sync).
-- Skip/postergar slot, Repeat last workout, Repeat from start, "Edit last set" en el reloj.
-- Notificaciones/recordatorios propios del reloj.
-- Voz del coach en el reloj.
-- Auto-conteo por sensores (sólo datos del spike F0).
-- GPS, ritmo, frecuencia cardíaca, Health Services/Health Connect.
-- Tiles, complications, watch face.
-- `FlutterEngine` headless para aplicar resultados sin abrir el teléfono.
-- Lock de sesión simultánea teléfono/reloj.
-- Actualización in-app del reloj desde GitHub.
-- Modo "Quick workout" sin snapshot.
-- Localización de la UI (sigue en inglés salvo decisión D10).
+```
+F0 ──► F1 ──► F2 ──┐
+                    ├──► F4
+       F3 ──────────┘   (F3 puede arrancar apenas F0 y el protocolo están congelados)
+```
 
 ---
 
-## Checklist de arranque (antes de F0)
+## F0 · Spikes de viabilidad (1–2 días)
 
-- [x] Ale confirma D2 (debug key actual + backup) y D5 (captura de sensores en F0, 1 día).
-- [x] D1, D4, D10 y D12 resueltos (Galaxy Watch 6/7 Wear OS 6.0; tap + confirmar; UI en inglés; `wear/` en la raíz).
-- [ ] D3, D6–D9, D11, D13–D15: adoptar las recomendaciones salvo objeción.
-- [ ] Backup **off-machine** del debug keystore (copia local hecha el 2026-12-09 en `~/konatus-key-backup/`).
-- [ ] Árbol del teléfono limpio (`git status --short` vacío) y suite verde como baseline.
+Código descartable fuera del árbol final (`wear-spikes/` en scratch o rama `spike/wear-*`; no mergear).
+
+1. **Keystore**: verificar `~/konatus-key-backup/` y obtener fingerprint del cert de la debug key; idealmente copia off-machine. No commitear el archivo.
+2. **Data Layer mismo package + firma** (crítico):
+   - Dos apps mínimas con `applicationId = com.apanizza.pushups_tracker` (o un paquete de prueba idéntico en ambos lados) firmadas con la debug key; validar `putDataItem` watch→phone, `WearableListenerService` despertando con la app Flutter cerrada (swipe desde recientes, no force-stop), `MessageClient`, `CapabilityClient`, latencia BT vs Wi-Fi, `getDataItems` con teléfono apagado.
+   - Control negativo: firma distinta → no llega nada.
+   - Reutilizar el scaffold y las recetas de `~/hermes-watch` + skill `android-wear-build` (AGP 8.13, Gradle 8.14.3, Kotlin 2.2.20, Compose BOM 2025.08, compile/target 36, min 30).
+3. **Audio Bluetooth**: en el Galaxy Watch real, reproducir un MP3 de Dalia desde una app Wear (MediaPlayer/SoundPool) con auriculares BT conectados y pantalla apagada; verificar ruteo, audio focus (ducking vs pausa de música), latencia y fallback sin BT. Probar `AudioAttributes` `USAGE_MEDIA`/`CONTENT_TYPE_SPEECH`.
+4. **Timers/background**: FGS + Ongoing Activity con tipo `health`/`specialUse`, alarma exacta a +90 s con pantalla apagada/ambient, kill del proceso y reboot; catch-up por reloj de pared. Confirmar desvío ≤ 2 s.
+5. **Diseño**: revisar `design/astra-watch-screens.html`; validar en reloj real que caben los controles y el botón Cancel/Keep paused (targets ≥ 48 dp).
+
+Entregables: `docs/wear-os/spikes-report.md` con resultados, tipo de FGS, versión de librerías, ruteo de audio y go/no-go. Si Data Layer con mismo package/firma no funciona, **parar** y replantear el transporte (no empezar F1/F2).
+
+Acceptance:
+
+- F0-1: DataItem urgente watch→phone llega al listener nativo con la app cerrada en < 10 s por BT.
+- F0-2: firma distinta → no llega nada; `CapabilityClient` no ve el nodo.
+- F0-3: clip de Dalia suena por BT con pantalla apagada; audio focus se libera al terminar.
+- F0-4: alarma de fin de tramo vibra/anuncia con pantalla apagada y proceso muerto, desvío ≤ 2 s (10/10).
+- F0-5: UI de las 8 pantallas del diseño se ve sin cortes en el reloj real.
+
+---
+
+## F1 · Proyecto `wear/` + build/firma + assets (1–2 días)
+
+1. Proyecto Gradle separado en `~/pushups-tracker/wear/` (Kotlin DSL, version catalog):
+   - `:core` Kotlin/JVM puro (dominio, reducer, protocolo, tests JVM);
+   - `:app` Wear OS (Compose UI, Room, servicios, voz).
+2. `namespace = "com.apanizza.pushups_tracker.wear"`, `applicationId = "com.apanizza.pushups_tracker"`, `android:label="Konatus"`, `minSdk=30`, `compileSdk/targetSdk=36`, `<uses-feature android:name="android.hardware.type.watch" />`, meta-data `com.google.android.wearable.standalone = true`.
+3. Firma: mismo criterio que el teléfono (`android/key.properties` si existe; si no `~/.android/debug.keystore`). Script `wear/tool/verify_signing.sh` que compara SHA-256 del APK del reloj con `pushups_tracker/build/app/outputs/flutter-apk/app-release.apk`.
+4. **Voz v1**: tarea Gradle que lee `pushups_tracker/assets/voice/manifest.json`, copia solo los clips usados por `couch_to_5k` + `fixed|complete` (18 archivos, ~290 KB) a `build/generated/assets/voice/` y genera `voice_index.json` (`key -> file`). No copiar todo el pack (375 clips, 11 MB) ni commitear clips a `wear/`.
+5. Tema Aurora para Wear (colores del spec §6.2) y componentes base; sin colores hardcodeados fuera del tema.
+6. README corto en `wear/` con build/install.
+
+Acceptance:
+
+- F1-1: `./gradlew :app:assembleDebug` y `:app:assembleRelease` compilan; APK instalable por `adb install -r` (reloj real o emulador Wear).
+- F1-2: `verify_signing.sh` coincide con el cert del teléfono; `apkanalyzer` da `com.apanizza.pushups_tracker` en ambos.
+- F1-3: `voice_index.json` contiene las claves de los días de `couch_to_5k` y los archivos referenciados existen en el APK.
+- F1-4: pantalla "Hello Konatus" con el diseño base instalada en el reloj.
+
+---
+
+## F2 · Dominio, sesión, persistencia y UI del reloj (4–6 días)
+
+### `:core` (Kotlin puro, tests JVM)
+
+1. Modelos `WorkoutPayload` / `WorkoutStep` / `SessionResult` con `kotlinx.serialization`, `ignoreUnknownKeys = true`, `schema = 1`; round-trip y compatibilidad con campos extra.
+2. `SessionReducer` puro con `now: Long` inyectable:
+   - estados `Ready/Running/Paused/Completed`;
+   - eventos `Start`, `Tick`, `Pause`, `Resume`, `Skip`, `RepeatPrevious`, `CancelConfirmed(StartOver|NotToday)`, `Restore`.
+   - tiempos por reloj de pared: `segmentStartedAt/EndsAt`, pausa congela restante; catch-up de tramos vencidos; auto-advance encadenado de tramos timed; tramos distance esperan `Done` (ver D16).
+   - Repeat previous: ir a `i-1`, reiniciar timer, acumular `elapsedSec`/`repeatCount` del paso repetido; al terminar seguir a `i`.
+   - Skip: `performed=null`, `elapsedSec=null`, `skipped=true`; en el último paso completa la sesión.
+   - Cancel: StartOver resetea todo y arranca en Running; NotToday resetea y vuelve a Ready; ambos borran progreso.
+   - Resultado `completed` con pasos `{unit, prescribed, performed, elapsedSec, skipped, repeatCount}`.
+3. Effects: `PersistActive`, `ScheduleAlarm(at, kind)`, `CancelAlarms`, `PlayVoice(key)`, `Haptic` (opcional), `Finish(result)`.
+4. Tests de reducer: inicio, transición timed, catch-up de 10 min, pausa/reanudar, skip a mitad/último, repeat previous (acumulación y vuelta a `i`), cancel StartOver/NotToday, restore tras kill, distancia con Done.
+
+### `:app`
+
+5. Persistencia local (Room o JSON atómico; recomendado Room):
+   - `workout` (1 fila: rev, payloadJson, receivedAt);
+   - `active_session` (1 fila: stateJson, updatedAt);
+   - `result_outbox` (1 fila: sessionId PK, payloadJson, state pending|sent|received|applied|rejected, attempts, timestamps);
+   - transacción de `finish`: guardar result + limpiar sesión activa.
+6. `KonatusWatchListenerService` (WearableListenerService) para `/konatus/v1/workout` y `/konatus/v1/ack`: persiste aun con UI cerrada; ignora `rev` viejo; si hay sesión activa, no la interrumpe (aplica al terminar).
+7. UI Compose for Wear OS siguiendo `design/astra-watch-screens.html`:
+   - Ready/Home, Running (walk/jog/run + timed/distance), Paused, Cancel confirmation, Complete/Saved+syncing, Empty/Waiting;
+   - controles Start/Pause/Resume, Skip/Done, Repeat previous (disabled en 0), Cancel en Pause;
+   - `ScalingLazyColumn`/layout redondo, arco de progreso, colores por pace + chevrons, números tabulares;
+   - distancia: mostrar objetivo + tiempo transcurrido, **no** la barra `320m of 400m` del mockup; control derecho `Done` (D16 default).
+8. Voz: `VoicePlayer` con MediaPlayer/SoundPool, clips de `assets/voice/`, play al iniciar tramo/repetir/completar, audio focus transitorio, ruteo BT (según F0). No reproducir en pausa/cancel.
+9. FGS + Ongoing Activity + alarmas exactas + ambient según F0; restore al abrir si hay `active_session` (catch-up).
+10. Sync entrante/saliente del reloj:
+    - al abrir, `onCapabilityChanged`/reconexión: `getDataItems(/workout)`, `send /sync-request`, re-put de resultado pendiente;
+    - al terminar: guardar outbox y `putDataItem /result/<sessionId>` urgente; estado `Saved · syncing…`;
+    - al recibir ack `applied/duplicate/rejected/recorded_only`: borrar DataItem del resultado y el workout viejo **solo si** llegó un `/workout` nuevo o el ack trae `workoutRev` mayor; si no hay siguiente, mostrar Empty/gate;
+    - pantalla de estado de sync simple (Waiting for phone / Delivered / Applied).
+11. UI en inglés; strings centralizados; accesibilidad (contentDescription, targets ≥ 48 dp).
+
+Acceptance:
+
+- F2-1: tests JVM del reducer verdes (incluye repeat/skip/cancel/restore/distance).
+- F2-2: en reloj/emulador, un workout inyectado por debug corre completo con timestamps reales y guarda resultado.
+- F2-3: kill (`adb shell am kill`) durante Running/Paused y reabrir restaura el estado con catch-up; reboot preserva resultado en outbox.
+- F2-4: voz de Dalia suena por BT en cada transición; pausa/cancel no anuncian; Complete anuncia `fixed|complete`.
+- F2-5: Cancel → Start over reinicia desde el tramo 0; Not today vuelve a Ready sin resultado; Keep paused no cambia nada.
+- F2-6: Repeat en tramo i repite i-1 y luego continúa por i; en tramo 0 está deshabilitado.
+- F2-7: pantallas sin clipping en reloj redondo, `fontScale` 1.3 y targets ≥ 48 dp.
+
+---
+
+## F3 · Puente del teléfono + sync (4–6 días)
+
+1. **Refactor Dart**: extraer la persistencia/progresión de `WorkoutBloc._onSaved` a `lib/services/workout_recorder.dart` (`recordSession(...)` / `applyWatchResult(...)`) y hacer que el Bloc lo use. Los tests existentes (`workout_bloc_test.dart`, `run_mode_test.dart`, `repeat_workout_test.dart`, `progression_service_test.dart`) deben pasar **sin modificarse**.
+2. **Drift schema v5**: `workouts.client_uuid TEXT NULL UNIQUE` + `workouts.source TEXT NOT NULL DEFAULT 'phone'`; migración `if (from < 5)` con `addColumn` + `createIndex` (cuidar pitfall de columnas creadas por `createTable` en upgrades < 3); `dart run build_runner build --delete-conflicting-outputs`; test fixture v4→v5.
+3. **`applyWatchResult`** en `WorkoutRecorder`:
+   - dedupe por `client_uuid` → `duplicate`;
+   - validar plan/estapas/base; persistir `workouts` + `workout_steps` con `source='wear'`; `startedAt/finishedAt` del reloj; `elapsedSec` real; `performed` según spec §5.2 (null si skipped);
+   - si base coincide con `plan_states` activo y `pendingTest == null` → `updateSlotStatus(done)` + `onWorkoutCompleted(week, day, column)` → `applied`;
+   - si no coincide → guardar en historial sin mover posición → `recorded_only`;
+   - invalid → `rejected` (guardar JSON en `filesDir/wear/rejected/`).
+4. **Kotlin del teléfono** (`pushups_tracker/android/app/src/main/kotlin/com/apanizza/pushups_tracker/wear/`):
+   - `KonatusWearListenerService` (`WearableListenerService`) para `/result/*`, `/sync-request`, `/ping`; escribe inbox atómico + ack `received`; no toca Drift ni inicia Flutter;
+   - `WearInbox`, `WearStore` (último workout publicado + ack), `WearBridge` (`MethodChannel com.apanizza.konatus/wear`: `getPendingResults`, `markApplied`, `publishWorkout`, `getStatus`);
+   - registro en `MainActivity.configureFlutterEngine`; manifest service/intent-filters; `res/values/wear.xml` (`konatus_phone_v1`); dependencia `play-services-wearable`.
+5. **Dart** `lib/services/wear_sync_service.dart`:
+   - `publishCurrentWorkout()`: obtiene `nextUp` y plan activo; si es `run_intervals` arma `WorkoutPayload` con `Plan.planFor(week, day, column)` (resolver column; run plans column 1) y `voiceKey` por paso; si no, publica `kind: gate|none`. Se llama al arrancar, en `AppLifecycleState.resumed` y al final de `RescheduleEngine.rebuildSchedule()` (hook inyectable/no-op en tests);
+   - `drainInbox()`: ordena por `(startedAt, sessionId)`, aplica `applyWatchResult`, `markApplied`, `rebuildSchedule`, publica siguiente workout;
+   - en iOS no-op (`Platform.isAndroid`).
+6. **UI mínima del teléfono**: estado del reloj en Settings → About o banner `recorded_only`; no agregar pantallas nuevas.
+7. **Tests Dart**: dedupe 3× → 1 fila; base coincide avanza igual que Bloc; base vieja → `recorded_only`; resultado de plan pausado; payload builder para `couch_to_5k` (pasos/voiceKeys correctos) y para gate/ninguno; `flutter analyze` 0 issues y suite completa verde.
+
+Acceptance:
+
+- F3-1: `flutter analyze` 0 issues; suite del teléfono verde sin tocar tests existentes del refactor.
+- F3-2: publicar workout genera DataItem con pasos correctos de `couch_to_5k` W1D1 (18 pasos) y `voiceKey` existentes en `voice_index.json`.
+- F3-3: recibir resultado con app cerrada → inbox file; abrir Konatus lo aplica, avanza la posición y publica el workout siguiente en < 30 s.
+- F3-4: mismo resultado 3 veces → 1 fila, outcomes `applied`/`duplicate`/`duplicate`.
+- F3-5: base vieja → workout en historial, posición intacta, `recorded_only`.
+- F3-6: liberar release del teléfono con el bridge (bump + APK + tag) y verificar firma.
+
+---
+
+## F4 · Prueba de punta a punta, campo y release (2–3 días)
+
+1. Instalar teléfono y reloj firmados igual; emparejar; verificar Data Layer real y capability.
+2. Guion de pruebas manuales:
+   - teléfono publica W1D1 → aparece en Ready → START → completa → resultado aplicado → teléfono avanza y publica W1D2 → reloj reemplaza y borra W1D1;
+   - app del teléfono cerrada al terminar → reloj `Saved · syncing…`; al abrir Konatus se aplica y llega el siguiente;
+   - BT/Wi-Fi apagado durante el workout → termina offline, sincroniza al reconectar;
+   - Cancel → Start over / Not today; matar proceso a mitad; reboot con resultado pendiente;
+   - semana 12 / tramo por distancia con Done; gate (test) → reloj muestra continuar en el teléfono.
+3. Prueba de campo: Ale hace un día real de `couch_to_5k` solo con el reloj y auriculares BT; registrar fricciones (voz, controles, pantalla apagada, batería).
+4. Batería: `dumpsys batterystats` en una sesión de 35 min; objetivo ≤ 8% (ajustar si hace falta).
+5. Release:
+   - teléfono según `references/release-and-ota.md` (bump, analyze+test, build APK `konatus-vX.Y.Z-arm64-v8a.apk`, tag, release);
+   - reloj `./gradlew :app:assembleRelease`, renombrar `konatus-wear-v0.1.0.apk` (sin `arm64-v8a` para que el updater del teléfono no lo elija), `verify_signing.sh`, adjuntar al mismo release;
+   - `docs/wear-os/runbook.md` (instalar, emparejar, diagnosticar) y actualizar skill `pushups-tracker-app` + `android-wear-build` con pitfalls.
+
+Acceptance:
+
+- F4-1: ciclo completo teléfono→reloj→teléfono→siguiente workout funciona en ambos dispositivos.
+- F4-2: escenarios offline/cerrado/cancel/kill/reboot/distancia pasan sin pérdida de datos.
+- F4-3: prueba de campo completada con voz por BT y sin fricciones bloqueantes.
+- F4-4: APKs publicados con la misma firma; updater del teléfono sigue eligiendo el APK del teléfono.
+- F4-5: runbook probado desde cero.
+
+---
+
+## Archivos y límites para la implementación
+
+- **No tocar** el flujo de fuerza, planes (`assets/plans/*`), ni la UI existente del teléfono más allá de lo mínimo (estado de sync). El refactor de `WorkoutRecorder` debe ser sin cambio de comportamiento y aislado en un commit.
+- Todo cambio Dart: `flutter analyze` 0 issues y suite completa verde antes de build.
+- `wear/` es proyecto Gradle separado; no mezclar con `pushups_tracker/android/`.
+- El diseño de pantallas es referencia visual; el mockup de distancia (`320 m of 400 m`) **no** se implementa (sin GPS): mostrar objetivo y `Done` (D16).
+- UI del reloj en inglés; clips de voz en español (Dalia, `assets/voice/clips`).
+- No implementar parser de planes, routing, progresión, tests, fuerza, reps ni cola de varios workouts en el reloj.
+- No commitear keystores, tokens ni clips de voz copiados (se generan en build desde `pushups_tracker/assets/voice`).

@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Konatus Watch — Wear OS Screen Designs</title>
+<style>
+  :root {
+    --board: #0B0F17;
+    --black: #000000;
+    --surface: #121926;
+    --text: #E8EDF6;
+    --muted: #9AA6BC;
+    --primary: #5CD6F5;
+    --walk: #4FE0A0;
+    --jog: #5CD6F5;
+    --run: #FF6B81;
+    --warning: #FFB86B;
+    --gradient: linear-gradient(110deg, #8B6CFF 0%, #3CC8F5 53%, #6AF0C8 100%);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--board);
+    color: var(--text);
+    font-family: var(--font);
+    -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1, h2, h3, p { margin: 0; }
+
+  .svg-library {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+  }
+
+  .icon {
+    display: inline-block;
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vertical-align: middle;
+  }
+
+  /* ───────────────── Presentation board ───────────────── */
+
+  .board {
+    max-width: 1540px;
+    margin: 0 auto;
+    padding: 52px 48px 44px;
+  }
+
+  .masthead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding-bottom: 32px;
+    border-bottom: 1px solid #222B3A;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .brand-mark {
+    width: 54px;
+    height: 54px;
+    border-radius: 17px;
+    display: grid;
+    place-items: center;
+    color: var(--primary);
+    background: #13232F;
+  }
+
+  .brand-mark svg {
+    width: 34px;
+    height: 34px;
+  }
+
+  .brand h1 {
+    font-size: 30px;
+    letter-spacing: -1.25px;
+    font-weight: 720;
+  }
+
+  .brand p {
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .specs {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .tag {
+    padding: 8px 13px;
+    border-radius: 30px;
+    border: 1px solid #283344;
+    color: #AFBBD0;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .35px;
+    white-space: nowrap;
+  }
+
+  .section {
+    margin-top: 40px;
+  }
+
+  .section + .section {
+    margin-top: 52px;
+  }
+
+  .section-heading {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 28px;
+  }
+
+  .section-heading h2 {
+    color: #B6C2D6;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 2.3px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .section-heading::after {
+    content: "";
+    background: #222B3A;
+    height: 1px;
+    flex: 1;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(300px, 1fr));
+    gap: 36px 20px;
+  }
+
+  .example {
+    min-width: 300px;
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+  }
+
+  .caption {
+    width: 300px;
+    padding: 0 6px;
+    margin-top: 25px;
+  }
+
+  .caption-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .number {
+    font-size: 11px;
+    font-weight: 650;
+    color: #8291A9;
+    letter-spacing: 1px;
+  }
+
+  .caption h3 {
+    font-size: 16px;
+    font-weight: 650;
+    letter-spacing: -.3px;
+  }
+
+  .caption p {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.55;
+  }
+
+  .board-footer {
+    margin-top: 48px;
+    border-top: 1px solid #222B3A;
+    padding-top: 23px;
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .pace-key {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+  }
+
+  .key {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 650;
+    font-size: 11px;
+    letter-spacing: .8px;
+  }
+
+  .key .icon { width: 19px; height: 19px; }
+
+  /* ───────────────── Watch foundation ───────────────── */
+
+  .watch {
+    position: relative;
+    width: 300px;
+    height: 300px;
+    flex-shrink: 0;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: 50%;
+    background: var(--black);
+    color: var(--text);
+    text-align: center;
+    box-shadow:
+      0 0 0 1px #303949,
+      0 0 0 5px #151B25,
+      0 0 0 6px #222B37,
+      0 15px 28px rgba(0,0,0,.34);
+  }
+
+  .watch .row {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .muted { color: var(--muted); }
+  .cyan { color: var(--primary); }
+  .walk { color: var(--walk); }
+  .jog { color: var(--jog); }
+  .run { color: var(--run); }
+  .warning { color: var(--warning); }
+
+  .small-label {
+    font-size: 13px;
+    font-weight: 650;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+  }
+
+  .button {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    white-space: nowrap;
+    border-radius: 100px;
+    font-family: inherit;
+    border: 0;
+    padding: 0;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .button .icon {
+    width: 21px;
+    height: 21px;
+  }
+
+  .button.primary {
+    background: var(--gradient);
+    color: #06151E;
+  }
+
+  .button.secondary {
+    background: var(--surface);
+    color: var(--text);
+  }
+
+  .button.quiet {
+    background: transparent;
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .status-line {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    gap: 5px;
+  }
+
+  .status-line .icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  .status-line .separator {
+    height: 13px;
+    width: 1px;
+    background: #354052;
+    margin: 0 5px;
+  }
+
+  /* ───────────────── 01 / Ready ───────────────── */
+
+  .ready-kicker {
+    top: 34px;
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2.1px;
+  }
+
+  .ready-title {
+    top: 57px;
+    font-size: 28px;
+    font-weight: 720;
+    letter-spacing: -1px;
+  }
+
+  .ready-day {
+    top: 94px;
+    font-size: 19px;
+    font-weight: 550;
+    letter-spacing: -.35px;
+  }
+
+  .ready-summary {
+    top: 125px;
+    font-size: 15px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .start-button {
+    top: 158px;
+    width: 198px;
+    height: 62px;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: .8px;
+  }
+
+  .start-button .icon {
+    width: 25px;
+    height: 25px;
+  }
+
+  .ready-status { top: 237px; }
+
+  /* ───────────────── Active interval screens ───────────────── */
+
+  .arc {
+    position: absolute;
+    inset: 0;
+    width: 300px;
+    height: 300px;
+    z-index: -1;
+  }
+
+  .arc-track,
+  .arc-value {
+    fill: none;
+    stroke-width: 6;
+    stroke-linecap: round;
+  }
+
+  .arc-track { stroke: #172130; }
+
+  .arc-value { stroke: url(#progress-gradient); }
+
+  .interval-index {
+    top: 26px;
+    gap: 6px;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: .3px;
+  }
+
+  .interval-index .divider {
+    color: #60708A;
+    font-size: 14px;
+  }
+
+  .pace {
+    top: 50px;
+    gap: 6px;
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 800;
+    letter-spacing: 1.7px;
+  }
+
+  .pace .icon {
+    width: 29px;
+    height: 29px;
+    stroke-width: 2.8;
+  }
+
+  .countdown {
+    top: 78px;
+    font-size: 76px;
+    font-weight: 700;
+    line-height: 1.04;
+    letter-spacing: -3.8px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  .next {
+    top: 166px;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--muted);
+    gap: 5px;
+    letter-spacing: -.15px;
+  }
+
+  .next strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .controls {
+    top: 199px;
+    gap: 12px;
+    height: 66px;
+  }
+
+  .control {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border: 0;
+    border-radius: 50%;
+    padding: 0;
+    background: var(--surface);
+    color: var(--text);
+    width: 50px;
+    height: 50px;
+  }
+
+  .control .icon {
+    width: 23px;
+    height: 23px;
+    stroke-width: 2.2;
+  }
+
+  .control.pause {
+    background: var(--primary);
+    color: #06151E;
+    width: 64px;
+    height: 64px;
+  }
+
+  .control.pause .icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .control.disabled {
+    background: #0C1017;
+    color: #394355;
+  }
+
+  .distance-main {
+    top: 81px;
+    gap: 5px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .distance-main .value {
+    font-size: 63px;
+    font-weight: 720;
+    letter-spacing: -3px;
+  }
+
+  .distance-main .unit {
+    align-self: flex-end;
+    margin-bottom: 7px;
+    font-size: 25px;
+    font-weight: 600;
+  }
+
+  .distance-target {
+    top: 147px;
+    font-size: 15px;
+    color: var(--muted);
+    font-weight: 550;
+  }
+
+  .distance-watch .next { top: 172px; }
+
+  /* ───────────────── 05 / Pause ───────────────── */
+
+  .paused-heading {
+    top: 37px;
+    gap: 7px;
+    color: var(--primary);
+    letter-spacing: 1.7px;
+    font-size: 17px;
+    font-weight: 750;
+  }
+
+  .paused-heading .icon {
+    width: 19px;
+    height: 19px;
+  }
+
+  .paused-context {
+    top: 71px;
+    font-size: 15px;
+    gap: 6px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .paused-context .icon {
+    width: 20px;
+    height: 20px;
+    stroke-width: 2.4;
+  }
+
+  .paused-time {
+    top: 91px;
+    font-size: 43px;
+    font-weight: 680;
+    letter-spacing: -1.7px;
+  }
+
+  .resume-button {
+    top: 152px;
+    height: 57px;
+    width: 192px;
+    font-size: 20px;
+  }
+
+  .cancel-button {
+    top: 219px;
+    width: 152px;
+    height: 43px;
+    font-size: 16px;
+  }
+
+  .cancel-button.secondary { color: var(--warning); }
+
+  /* ───────────────── 06 / Cancel confirmation ───────────────── */
+
+  .warning-icon {
+    top: 25px;
+    color: var(--warning);
+  }
+
+  .warning-icon .icon {
+    width: 29px;
+    height: 29px;
+    stroke-width: 1.9;
+  }
+
+  .cancel-title {
+    top: 61px;
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: -.6px;
+  }
+
+  .cancel-description {
+    top: 94px;
+    font-size: 15px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .restart-button {
+    top: 127px;
+    width: 196px;
+    height: 51px;
+  }
+
+  .not-today-button {
+    top: 187px;
+    width: 180px;
+    height: 45px;
+    font-size: 17px;
+  }
+
+  .keep-paused {
+    top: 236px;
+    width: 148px;
+    height: 38px;
+  }
+
+  /* ───────────────── 07 / Workout complete ───────────────── */
+
+  .completion-badge {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    top: 27px;
+    width: 49px;
+    height: 49px;
+    display: grid;
+    place-items: center;
+    background: #0B2820;
+    color: var(--walk);
+    border-radius: 50%;
+  }
+
+  .completion-badge .icon {
+    width: 29px;
+    height: 29px;
+    stroke-width: 2.7;
+  }
+
+  .complete-title {
+    top: 87px;
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: -.8px;
+  }
+
+  .complete-intervals {
+    top: 123px;
+    font-size: 16px;
+    font-weight: 550;
+    color: var(--muted);
+  }
+
+  .complete-time {
+    top: 143px;
+    font-size: 49px;
+    font-weight: 700;
+    letter-spacing: -2px;
+    line-height: 1.15;
+  }
+
+  .complete-time-label {
+    top: 203px;
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .saved {
+    top: 236px;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 550;
+    color: var(--primary);
+  }
+
+  .saved .icon {
+    width: 17px;
+    height: 17px;
+  }
+
+  /* ───────────────── 08 / No workout ───────────────── */
+
+  .phone-badge {
+    position: absolute;
+    top: 44px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 65px;
+    height: 65px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--primary);
+    background: var(--surface);
+  }
+
+  .phone-badge .icon {
+    width: 34px;
+    height: 34px;
+    stroke-width: 1.7;
+  }
+
+  .empty-title {
+    top: 126px;
+    font-size: 25px;
+    font-weight: 700;
+    letter-spacing: -.8px;
+  }
+
+  .empty-copy {
+    top: 165px;
+    color: var(--muted);
+    font-size: 17px;
+    font-weight: 450;
+    line-height: 1.45;
+    letter-spacing: -.2px;
+  }
+
+  .empty-status {
+    top: 237px;
+    color: var(--primary);
+    font-size: 13px;
+    font-weight: 550;
+    gap: 6px;
+  }
+
+  .empty-status .icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* ───────────────── Responsive presentation ───────────────── */
+
+  @media (max-width: 1370px) {
+    .board {
+      max-width: 950px;
+      padding-left: 36px;
+      padding-right: 36px;
+    }
+
+    .grid {
+      grid-template-columns: repeat(2, minmax(300px, 1fr));
+      row-gap: 48px;
+    }
+  }
+
+  @media (max-width: 740px) {
+    .board { padding: 32px 18px; }
+
+    .masthead {
+      flex-direction: column;
+      align-items: flex-start;
+      padding-bottom: 25px;
+    }
+
+    .specs { justify-content: flex-start; }
+
+    .grid {
+      grid-template-columns: minmax(300px, 1fr);
+      row-gap: 42px;
+    }
+
+    .brand h1 { font-size: 26px; }
+    .brand p { font-size: 13px; }
+    .section-heading h2 { font-size: 10px; }
+    .board-footer { flex-direction: column; }
+  }
+
+  @media (max-width: 335px) {
+    .board { padding-left: 8px; padding-right: 8px; }
+  }
+</style>
+</head>
+
+<body>
+
+<!--
+  All artwork is defined locally.
+  The gradient is reserved for advancing actions and active progress.
+-->
+<svg class="svg-library" xmlns="http://www.w3.org/2000/svg"
+     aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="progress-gradient"
+                    x1="15%" y1="12%" x2="90%" y2="90%">
+      <stop offset="0%" stop-color="#8B6CFF"/>
+      <stop offset="52%" stop-color="#3CC8F5"/>
+      <stop offset="100%" stop-color="#6AF0C8"/>
+    </linearGradient>
+
+    <!-- Pace symbols: one, two, and three forward chevrons. -->
+    <symbol id="i-walk" viewBox="0 0 24 24">
+      <path d="M9 5.5 15.5 12 9 18.5"/>
+    </symbol>
+
+    <symbol id="i-jog" viewBox="0 0 24 24">
+      <path d="m4.5 5.5 6.5 6.5-6.5 6.5M13 5.5l6.5 6.5-6.5 6.5"/>
+    </symbol>
+
+    <symbol id="i-run" viewBox="0 0 24 24">
+      <path d="m2 6 5 6-5 6M9 6l5 6-5 6M16 6l5 6-5 6"/>
+    </symbol>
+
+    <symbol id="i-play" viewBox="0 0 24 24">
+      <path d="M6 4.7c0-1.2 1.3-1.9 2.3-1.3l12 7.3c1 .6 1 2 0 2.6l-12 7.3C7.3 21.2 6 20.5 6 19.3Z"
+            fill="currentColor" stroke="none"/>
+    </symbol>
+
+    <symbol id="i-pause" viewBox="0 0 24 24">
+      <rect x="5" y="3.5" width="5" height="17" rx="1.4"
+            fill="currentColor" stroke="none"/>
+      <rect x="14" y="3.5" width="5" height="17" rx="1.4"
+            fill="currentColor" stroke="none"/>
+    </symbol>
+
+    <symbol id="i-skip" viewBox="0 0 24 24">
+      <path d="M4.5 5.5 15 12 4.5 18.5Z"
+            fill="currentColor" stroke="currentColor"
+            stroke-linejoin="round" stroke-width="1.5"/>
+      <path d="M19 5v14" stroke-width="2.7"/>
+    </symbol>
+
+    <symbol id="i-previous" viewBox="0 0 24 24">
+      <path d="M19.5 5.5 9 12l10.5 6.5Z"
+            fill="currentColor" stroke="currentColor"
+            stroke-linejoin="round" stroke-width="1.5"/>
+      <path d="M5 5v14" stroke-width="2.7"/>
+    </symbol>
+
+    <symbol id="i-repeat" viewBox="0 0 24 24">
+      <path d="M3 11a9 9 0 1 1 2.65 7.36"/>
+      <path d="M3 4v7h7"/>
+    </symbol>
+
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="m4.5 12.5 5 5L20 6.5"/>
+    </symbol>
+
+    <symbol id="i-check-circle" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/>
+      <path d="m7.5 12.5 3 3 6-6.5"/>
+    </symbol>
+
+    <symbol id="i-audio" viewBox="0 0 24 24">
+      <path d="M3 15v-3a9 9 0 0 1 18 0v3"/>
+      <rect x="3" y="12" width="4.5" height="8" rx="2"/>
+      <rect x="16.5" y="12" width="4.5" height="8" rx="2"/>
+    </symbol>
+
+    <symbol id="i-bluetooth" viewBox="0 0 24 24">
+      <path d="m6 6 12 12-6 4V2l6 4L6 18"/>
+    </symbol>
+
+    <symbol id="i-warning" viewBox="0 0 24 24">
+      <path d="M10.3 4.3a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3Z"/>
+      <path d="M12 9v5M12 17.7v.1"/>
+    </symbol>
+
+    <symbol id="i-phone" viewBox="0 0 24 24">
+      <rect x="5" y="2" width="14" height="20" rx="3"/>
+      <path d="M10 5h4M11 18.5h2"/>
+    </symbol>
+
+    <symbol id="i-sync" viewBox="0 0 24 24">
+      <path d="M20 8a8.5 8.5 0 0 0-14.7-2L3 9"/>
+      <path d="M3 4v5h5"/>
+      <path d="M4 16a8.5 8.5 0 0 0 14.7 2L21 15"/>
+      <path d="M21 20v-5h-5"/>
+    </symbol>
+  </defs>
+</svg>
+
+<main class="board">
+
+  <!-- Presentation header -->
+  <header class="masthead">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg class="icon" viewBox="0 0 24 24" style="stroke-width:2.7">
+          <use href="#i-run"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Konatus Watch</h1>
+        <p>One workout. One glance. Keep moving.</p>
+      </div>
+    </div>
+
+    <div class="specs">
+      <span class="tag">WEAR OS 6</span>
+      <span class="tag">GALAXY WATCH 6 / 7</span>
+      <span class="tag">300 × 300 PX</span>
+    </div>
+  </header>
+
+  <!-- =========================================================
+       SECTION A — READY AND RUNNING
+       ========================================================= -->
+  <section class="section">
+    <div class="section-heading">
+      <h2>01 &nbsp; / &nbsp; Ready &amp; running</h2>
+    </div>
+
+    <div class="grid">
+
+      <!-- 01 / Ready -->
+      <article class="example">
+        <div class="watch" role="img"
+             aria-label="Ready. Couch to 5K, Week 1 Day 1. 18 intervals, 34 minutes. Start. Workout synced and Spanish voice audio connected.">
+
+          <div class="row ready-kicker">READY</div>
+          <div class="row ready-title">Couch to 5K</div>
+          <div class="row ready-day">Week 1 · Day 1</div>
+          <div class="row ready-summary">18 intervals · 34 min</div>
+
+          <div class="button primary start-button">
+            <svg class="icon"><use href="#i-play"/></svg>
+            START
+          </div>
+
+          <div class="row status-line ready-status">
+            <svg class="icon walk"><use href="#i-check-circle"/></svg>
+            <span>Synced</span>
+            <span class="separator"></span>
+            <svg class="icon cyan"><use href="#i-audio"/></svg>
+            <span>Voice · ES</span>
+          </div>
+        </div>
+
+        <div class="caption">
+          <div class="caption-title">
+            <span class="number">01</span>
+            <h3>Ready / Home</h3>
+          </div>
+          <p>The single workout sent from the phone. Start is the only primary action. Sync and Spanish voice status stay secondary.</p>
+        </div>
+      </article>
+
+      <!-- 02 / Walk -->
+      <article class="example">
+        <div class="watch" role="img"
+             aria-label="Interval 1 of 18. Walk. 4 minutes 12 seconds remaining. Next, 1 minute jog. Repeat previous unavailable.">
+
+          <svg class="arc" viewBox="0 0 300 300" aria-hidden="true">
+            <circle class="arc-track" cx="150" cy="150" r="142"/>
+            <circle class="arc-value" cx="150" cy="150" r="142"
+                    pathLength="100" stroke-dasharray="16 84"
+                    transform="rotate(-90 150 150)"/>
+          </svg>
+
+          <div class="row interval-index">
+            <span>1</span>
+            <span class="divider">/</span>
+            <span class="muted">18</span>
+          </div>
+
+          <div class="row pace walk">
+            <svg class="icon"><use href="#i-walk"/></svg>
+            WALK
+          </div>
+
+          <div class="row countdown">4:12</div>
+
+          <div class="row next">
+            Next · <strong>1:00 jog</strong>
+          </div>
+
+          <div class="row controls">
+            <div class="control disabled" title="Repeat previous unavailable">
+              <svg class="icon"><use href="#i-previous"/></svg>
+            </div>
+            <div class="control pause" title="Pause">
+              <svg class="icon"><use href="#i-pause"/></svg>
+            </div>
+            <div class="control" title="Skip current interval">
+              <svg class="icon"><use href="#i-skip"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="caption">
+          <div class="caption-title">
+            <span class="number">02</span>
+            <h3>Running · Walk</h3>
+          </div>
+          <p>First interval. A single chevron identifies walking. Repeat previous is disabled until a previous interval exists.</p>
+        </div>
+      </article>
+
+      <!-- 03 / Jog -->
+      <article class="example">
+        <div class="watch" role="img"
+             aria-label="Interval 3 of 18. Jog. 42 seconds remaining. Next, 2 minutes walk. Repeat previous, pause, or skip.">
+
+          <svg class="arc" viewBox="0 0 300 300" aria-hidden="true">
+            <circle class="arc-track" cx="150" cy="150" r="142"/>
+            <circle class="arc-value" cx="150" cy="150" r="142"
+                    pathLength="100" stroke-dasharray="53.3 46.7"
+                    transform="rotate(-90 150 150)"/>
+          </svg>
+
+          <div class="row interval-index">
+            <span>3</span>
+            <span class="divider">/</span>
+            <span class="muted">18</span>
+          </div>
+
+          <div class="row pace jog">
+            <svg class="icon"><use href="#i-jog"/></svg>
+            JOG
+          </div>
+
+          <div class="row countdown">0:42</div>
+
+          <div class="row next">
+            Next · <strong>2:00 walk</strong>
+          </div>
+
+          <div class="row controls">
+            <div class="control" title="Repeat previous interval">
+              <svg class="icon"><use href="#i-previous"/></svg>
+            </div>
+            <div class="control pause" title="Pause">
+              <svg class="icon"><use href="#i-pause"/></svg>
+            </div>
+            <div class="control" title="Skip current interval">
+              <svg class="icon"><use href="#i-skip"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="caption">
+          <div class="caption-title">
+            <span class="number">03</span>
+            <h3>Running · Jog</h3>
+          </div>
+          <p>The core running screen. Time remaining dominates, with the next interval below and segment progress around the edge.</p>
+        </div>
+      </article>
+
+      <!-- 04 / Run, distance-based -->
+      <article class="example">
+        <div class="watch distance-watch" role="img"
+             aria-label="Distance interval 6 of 18. Run. 320 metres of 400 metres completed. Next, 2 minutes walk.">
+
+          <svg class="arc" viewBox="0 0 300 300" aria-hidden="true">
+            <circle class="arc-track" cx="150" cy="150" r="142"/>
+            <circle class="arc-value" cx="150" cy="150" r="142"
+                    pathLength="100" stroke-dasharray="80 20"
+                    transform="rotate(-90 150 150)"/>
+          </svg>
+
+          <div class="row interval-index">
+            <span>6</span>
+            <span class="divider">/</span>
+            <span class="muted">18</span>
+          </div>
+
+          <div class="row pace run">
+            <svg class="icon"><use href="#i-run"/></svg>
+            RUN
+          </div>
+
+          <div class="row distance-main">
+            <span class="value">320</span>
+            <span class="unit">m</span>
+          </div>
+
+          <div class="row distance-target">of 400 m</div>
+
+          <div class="row next">
+            Next · <strong>2:00 walk</strong>
+          </div>
+
+          <div class="row controls">
+            <div class="control" title="Repeat previous interval">
+              <svg class="icon"><use href="#i-previous"/></svg>
+            </div>
+            <div class="control pause" title="Pause">
+              <svg class="icon"><use href="#i-pause"/></svg>
+            </div>
+            <div class="control" title="Skip current interval">
+              <svg class="icon"><use href="#i-skip"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="caption">
+          <div class="caption-title">
+            <span class="number">04</span>
+            <h3>Running · Distance</h3>
+          </div>
+          <p>A distance-based example. Completed metres replace the countdown, with the target underneath. Controls remain in place.</p>
+        </div>
+      </article>
+
+    </div>
+  </section>
+
+  <!-- =========================================================
+       SECTION B — SESSION AND COMPLETION
+       ========================================================= -->
+  <section class="section">
+    <div class="section-heading">
+      <h2>02 &nbsp; / &nbsp; Session &amp; completion</h2>
+    </div>
+
+    <div class="grid">
+
+      <!-- 05 / Paused -->
+      <article class="example">
+        <div class="watch" role="img"
+             aria-label="Workout paused. Interval 3 of 18, jog, 42 seconds remaining. Resume or cancel.">
+
+          <div class="row paused-heading">
+            <svg class="icon"><use href="#i-pause"/></svg>
+            PAUSED
+          </div>
+
+          <div class="row paused-context">
+            <svg class="icon jog"><use href="#i-jog"/></svg>
+            <span class="jog">JOG</span>
+            <span>·</span>
+            <span>3 / 18</span>
+          </div>
+
+          <div class="row paused-time">0:42</div>
+
+          <div class="button primary resume-button">
+            <svg class="icon"><use href="#i-play"/></svg>
+            Resume
+          </div>
+
+          <div class="button secondary cancel-button">
+            Cancel
+          </div>
+        </div>
+
+        <div class="caption">
+          <div class="caption-title">
+            <span class="number">05</span>
+            <h3>Paused</h3>
+          </div>
+          <p>The timer freezes and the active arc disappears. Resume is prominent. Cancel is deliberately separate and opens confirmation.</p>
+        </div>
+      </article>
+
+      <!-- 06 / Cancel confirmation -->
+      <article class="example">
+        <div class="watch" role="img"
+             aria-label="Cancel workout? Progress will be deleted. Start over, Not today, or Keep paused.">
+
+          <div class="row warning-icon">
+            <svg class="icon"><use href="#i-warning"/></svg>
+          </div>
+
+          <div class="row cancel-title">Cancel workout?</div>
+          <div class="row cancel-description">Progress will be deleted</div>
+
+          <div class="button primary restart-button">
+            <svg class="icon"><use href="#i-repeat"/></svg>
+            Start over
+          </div>
+
+          <div class="button secondary not-today-button">
+            Not today
+          </div>
+
+          <div class="button quiet keep-paused">
+            Keep paused
+          </div>
+        </div>
+
+        <div class="caption">
+          <div class="caption-title">
+            <span class="number">06</span>
+            <h3>Cancel confirmation</h3>
+          </div>
+          <p>Start over clears progress and restarts. Not today clears progress but keeps the workout. Keep paused safely returns without deleting.</p>
+        </div>
+      </article>
+
+      <!-- 07 / Workout complete -->
+      <article class="example">
+        <div class="watch" role="img"
+             aria-label="Workout complete. 18 of 18 intervals. Total time 34 minutes. Saved and syncing.">
+
+          <div class="completion-badge">
+            <svg class="icon"><use href="#i-check"/></svg>
+          </div>
+
+          <div class="row complete-title">Workout complete</div>
+
+          <div class="row complete-intervals">
+            18 / 18 intervals
+          </div>
+
+          <div class="row complete-time">34:00</div>
+          <div class="row complete-time-label">Total time</div>
+
+          <div class="row saved">
+            <svg class="icon"><use href="#i-sync"/></svg>
+            Saved · syncing…
+          </div>
+        </div>
+
+        <div class="caption">
+          <div class="caption-title">
+            <span class="number">07</span>
+            <h3>Workout complete</h3>
+          </div>
+          <p>A quiet success state with intervals and total time. Automatic saving removes an unnecessary tap before syncing to the phone.</p>
+        </div>
+      </article>
+
+      <!-- 08 / Empty -->
+      <article class="example">
+        <div class="watch" role="img"
+             aria-label="No workout. Open Konatus on your phone to send a workout. Waiting for phone.">
+
+          <div class="phone-badge">
+            <svg class="icon"><use href="#i-phone"/></svg>
+          </div>
+
+          <div class="row empty-title">No workout</div>
+
+          <div class="row empty-copy">
+            <div>
+              Open Konatus on your<br>
+              phone to send a workout.
+            </div>
+          </div>
+
+          <div class="row empty-status">
+            <svg class="icon"><use href="#i-sync"/></svg>
+            Waiting for phone
+          </div>
+        </div>
+
+        <div class="caption">
+          <div class="caption-title">
+            <span class="number">08</span>
+            <h3>Empty / Waiting</h3>
+          </div>
+          <p>Before the first transfer or after a completed workout. The phone owns workout selection; the watch simply waits for the next one.</p>
+        </div>
+      </article>
+
+    </div>
+  </section>
+
+  <!-- Presentation legend — not part of the watch UI -->
+  <footer class="board-footer">
+    <div class="pace-key">
+      <span class="key walk">
+        <svg class="icon"><use href="#i-walk"/></svg>
+        WALK
+      </span>
+      <span class="key jog">
+        <svg class="icon"><use href="#i-jog"/></svg>
+        JOG
+      </span>
+      <span class="key run">
+        <svg class="icon"><use href="#i-run"/></svg>
+        RUN
+      </span>
+    </div>
+    <span>English interface &nbsp;·&nbsp; Spanish voice clips by Dalia &nbsp;·&nbsp; Bluetooth audio</span>
+  </footer>
+
+</main>
+</body>
+</html>
