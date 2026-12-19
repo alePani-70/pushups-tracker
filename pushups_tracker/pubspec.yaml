@@ -1,7 +1,7 @@
 name: pushups_tracker
 description: A tracker for the One Hundred Pushups program
 publish_to: 'none'
-version: 1.1.5+7
+version: 1.1.6+8
 
 environment:
   sdk: '>=3.2.0 <4.0.0'

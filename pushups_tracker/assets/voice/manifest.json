@@ -991,5 +991,7 @@
   "rest|45": "clips/c_8deeb3a953a98e36.mp3",
   "rest|60": "clips/c_a4557b6fc1482a37.mp3",
   "rest|90": "clips/c_a4d257d267c78f3d.mp3"
- }
+ },
+ "loudnessBoostDb": 4.0,
+ "loudnessFilter": "volume=4.0dB,alimiter=limit=0.89:attack=5:release=50"
 }

@@ -58,7 +58,13 @@ class BundledVoiceCoach implements VoiceCoach {
   static const Duration _stuckGrace = Duration(seconds: 3);
   static const Duration _unknownLength = Duration(seconds: 4);
 
-  final AudioPlayer _player = AudioPlayer();
+  // We request/release audio focus ourselves instead of letting just_audio do
+  // it inside play(): just_audio skips playback entirely when
+  // audioSession.setActive(true) returns false. Android 15+ denies audio focus
+  // to apps that are not in the foreground (screen off, or another app like a
+  // music player is on top), which used to turn every cue after the first one
+  // into silence. Now a denied focus is logged and the cue plays anyway.
+  final AudioPlayer _player = AudioPlayer(handleAudioSessionActivation: false);
   Map<String, String> _clips = const {};
   String _label = 'Coach';
   String _locale = 'es';
@@ -129,9 +135,28 @@ class BundledVoiceCoach implements VoiceCoach {
     }
   }
 
+  bool _hasFocus = false;
+
+  /// Asks for the transient focus (pauses music/podcasts while a cue speaks).
+  /// Returns false when Android denies it (for example the app is not in the
+  /// foreground on Android 15+); callers still play the cue in that case.
+  Future<bool> _activateFocus() async {
+    try {
+      final session = await AudioSession.instance;
+      final granted = await session.setActive(true);
+      _hasFocus = granted;
+      return granted;
+    } catch (_) {
+      _hasFocus = false;
+      return false;
+    }
+  }
+
   /// Abandons the audio focus so whatever was playing (music, a podcast)
   /// resumes.
   Future<bool> _releaseFocus() async {
+    if (!_hasFocus) return false;
+    _hasFocus = false;
     try {
       final session = await AudioSession.instance;
       return await session.setActive(false);
@@ -195,6 +220,7 @@ class BundledVoiceCoach implements VoiceCoach {
       if (failsafe) {
         try {
           await _player.stop();
+          await _activateFocus(); // best effort; the chime plays even if denied
           await _player.setAsset(_failsafeAsset);
           await _player.play();
           unawaited(VoiceLog.add('chime', key));
@@ -215,10 +241,16 @@ class BundledVoiceCoach implements VoiceCoach {
       await _player.setAsset(_assetRoot + asset);
       if (_cue != mine) return;
       unawaited(VoiceLog.add('loaded', '$key · ${_player.duration?.inMilliseconds ?? 0} ms'));
+      final focused = await _activateFocus();
+      if (_cue != mine) {
+        await _releaseFocus();
+        return;
+      }
+      unawaited(VoiceLog.add(
+          'focus', '$key · ${focused ? 'granted' : 'denied (playing anyway)'}'));
       unawaited(_player.play().then((_) => finish(), onError: (Object error) => failed('$error')));
-      // `play()` reports "playing" as soon as it is asked; if the audio session
-      // can't be activated (focus denied) just_audio reverts that flag and the
-      // play future never completes. Check that it really got going.
+      // `play()` reports "playing" as soon as it is asked; if the player never
+      // actually gets going, fail over to the chime. Check that it really started.
       Timer(const Duration(milliseconds: 1500), () {
         if (settled || _cue != mine) return;
         if (_player.playing) {

@@ -146,7 +146,30 @@ def rest_phrases(plans: list[dict]) -> dict[str, str]:
 # ---------------------------------------------------------------- rendering
 
 
-def synth(edge_tts: str, voice: str, text: str, dest: Path) -> None:
+DEFAULT_GAIN_DB = 4.0
+BOOST_FILTER = "volume={gain}dB,alimiter=limit=0.89:attack=5:release=50"
+
+
+def boost(src: Path, dest: Path, gain_db: float) -> bool:
+    """Re-encode an edge-tts clip louder with a peak limiter (24 kHz mono MP3)."""
+    out = dest.with_suffix(".boost.mp3")
+    cmd = [
+        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+        "-i", str(src),
+        "-af", BOOST_FILTER.format(gain=gain_db),
+        "-ar", "24000", "-ac", "1",
+        "-codec:a", "libmp3lame", "-b:a", "56k",
+        str(out),
+    ]
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    if proc.returncode == 0 and out.exists() and out.stat().st_size > 0:
+        out.replace(dest)
+        return True
+    out.unlink(missing_ok=True)
+    return False
+
+
+def synth(edge_tts: str, voice: str, text: str, dest: Path, gain_db: float = 0.0) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(".tmp.mp3")
     cmd = [
@@ -163,7 +186,10 @@ def synth(edge_tts: str, voice: str, text: str, dest: Path) -> None:
     for attempt in range(3):
         proc = subprocess.run(cmd, capture_output=True, text=True)
         if proc.returncode == 0 and tmp.exists() and tmp.stat().st_size > 0:
-            tmp.replace(dest)
+            if gain_db > 0 and boost(tmp, dest, gain_db):
+                tmp.unlink(missing_ok=True)
+            else:
+                tmp.replace(dest)
             return
         time.sleep(1.5 * (attempt + 1))
     raise RuntimeError(f"edge-tts failed for {text!r}: {proc.stderr.strip()[:300]}")
@@ -175,6 +201,12 @@ def main() -> int:
     ap.add_argument("--edge-tts", default="edge-tts")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument(
+        "--gain-db",
+        type=float,
+        default=DEFAULT_GAIN_DB,
+        help="boost each clip by this many dB with a -1 dBFS limiter (0 disables)",
+    )
     args = ap.parse_args()
 
     manifest = json.loads((PLANS_DIR / "manifest.json").read_text())
@@ -214,7 +246,7 @@ def main() -> int:
 
     def work(text: str) -> str:
         dest = clips_dir / filename_for(text)
-        synth(args.edge_tts, profile["edge"], text, dest)
+        synth(args.edge_tts, profile["edge"], text, dest, args.gain_db)
         return text
 
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
@@ -242,6 +274,9 @@ def main() -> int:
         "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "clips": {key: f"clips/{filename_for(text)}" for key, text in sorted(entries.items())},
     }
+    if args.gain_db > 0:
+        doc["loudnessBoostDb"] = args.gain_db
+        doc["loudnessFilter"] = BOOST_FILTER.format(gain=args.gain_db)
     (OUT_DIR / "manifest.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n")
 
     missing = [p for p in doc["clips"].values() if not (OUT_DIR / p).exists()]
