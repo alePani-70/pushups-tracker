@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug builds only: inject a workout or an ack without the phone bridge (F3).
+             String extras: sample (w1d1 | w12d1 | quick), workoutJson, ackJson.
+             The adb command lines are in wear/README.md. -->
+        <receiver
+            android:name=".debug.DebugInjectReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.apanizza.pushups_tracker.wear.DEBUG_INJECT" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

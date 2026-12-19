@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- All UI copy lives here (English UI, spec D10). Voice clips are Spanish (Dalia). -->
+<resources>
+    <string name="app_name">Konatus</string>
+
+    <!-- Ready -->
+    <string name="ready_kicker">READY</string>
+    <string name="start">START</string>
+    <string name="start_cd">Start workout</string>
+    <string name="status_synced">Synced</string>
+    <string name="status_voice_es">Voice · ES</string>
+    <string name="status_no_voice">No voice</string>
+    <string name="default_title">Workout</string>
+
+    <!-- Running -->
+    <string name="pace_walk">WALK</string>
+    <string name="pace_jog">JOG</string>
+    <string name="pace_run">RUN</string>
+    <string name="interval_index_cd">Interval %1$d of %2$d</string>
+    <string name="next_label">Next ·</string>
+    <string name="next_finish">Finish</string>
+    <string name="distance_target">Target · %1$s</string>
+    <string name="distance_elapsed">Elapsed %1$s</string>
+    <string name="repeat_previous_cd">Repeat previous interval</string>
+    <string name="repeat_previous_disabled_cd">Repeat previous unavailable</string>
+    <string name="pause_cd">Pause</string>
+    <string name="skip_cd">Skip current interval</string>
+    <string name="done_cd">Done, distance completed</string>
+    <string name="done">DONE</string>
+    <string name="remaining_cd">%1$s remaining</string>
+    <string name="ambient_minutes">%1$d min</string>
+    <string name="elapsed_cd">Target %1$s, elapsed %2$s</string>
+
+    <!-- Paused -->
+    <string name="paused">PAUSED</string>
+    <string name="resume">Resume</string>
+    <string name="cancel">Cancel</string>
+
+    <!-- Cancel confirmation -->
+    <string name="cancel_title">Cancel workout?</string>
+    <string name="cancel_description">Progress will be deleted</string>
+    <string name="start_over">Start over</string>
+    <string name="not_today">Not today</string>
+    <string name="keep_paused">Keep paused</string>
+
+    <!-- Complete -->
+    <string name="complete_title">Workout complete</string>
+    <string name="complete_intervals">%1$d / %2$d intervals</string>
+    <string name="total_time">Total time</string>
+    <string name="sync_saved_syncing">Saved · syncing…</string>
+    <string name="sync_delivered">Delivered to phone</string>
+    <string name="sync_applied">Applied on phone</string>
+    <string name="sync_recorded_only">Saved in phone history</string>
+    <string name="sync_rejected">Phone rejected the result</string>
+    <string name="sync_waiting_phone">Waiting for phone</string>
+    <string name="continue_next">Next workout</string>
+
+    <!-- Empty / waiting -->
+    <string name="empty_title">No workout</string>
+    <string name="empty_copy">Open Konatus on your phone to send a workout.</string>
+    <string name="gate_title">Continue on phone</string>
+    <string name="gate_copy">Continue in Konatus on your phone.</string>
+    <string name="waiting_for_phone">Waiting for phone</string>
+    <string name="debug_load_sample">Debug: load W1D1</string>
+    <string name="debug_load_quick">Debug: quick demo</string>
+
+    <!-- Foreground service / ongoing activity -->
+    <string name="notif_channel_name">Workout in progress</string>
+    <string name="notif_title">Konatus workout</string>
+    <string name="notif_running">%1$s · %2$d / %3$d</string>
+    <string name="notif_paused">Paused · %1$d / %2$d</string>
+</resources>
