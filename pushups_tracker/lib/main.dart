@@ -12,6 +12,8 @@ import 'services/reschedule_engine.dart';
 import 'services/session_store.dart';
 import 'services/update_service.dart';
 import 'services/voice_coach.dart';
+import 'services/wear_sync_service.dart';
+import 'services/workout_recorder.dart';
 import 'presentation/home/home_shell.dart';
 import 'presentation/onboarding/onboarding_screen.dart';
 import 'presentation/theme/app_theme.dart';
@@ -49,6 +51,17 @@ void main() async {
   final exportService = ExportService(db,
       planName: (id) => planRepo.planOrNull(id)?.name, settings: settings);
 
+  // Konatus Watch (Android only; a no-op bridge elsewhere): publishes the
+  // next interval workout and applies results recorded on the watch.
+  final wearSync = WearSyncService(
+    db,
+    activePlan.planFor,
+    WorkoutRecorder(db, progression, planFor: activePlan.planFor),
+    MethodChannelWearBridge.forPlatform(),
+  );
+  rescheduleEngine.onRebuilt = wearSync.onScheduleRebuilt;
+  wearSync.start();
+
   final voice = BundledVoiceCoach();
   await voice.init();
   final updateService = UpdateService();
@@ -68,6 +81,7 @@ void main() async {
     exportService: exportService,
     voice: voice,
     updateService: updateService,
+    wearSync: wearSync,
     initialRoute: hasCompletedOnboarding ? '/dashboard' : '/onboarding',
   ));
 }
@@ -84,6 +98,7 @@ class PushupsApp extends StatelessWidget {
   final ExportService exportService;
   final VoiceCoach voice;
   final UpdateService updateService;
+  final WearSyncService? wearSync;
   final String initialRoute;
 
   const PushupsApp({
@@ -99,6 +114,7 @@ class PushupsApp extends StatelessWidget {
     required this.exportService,
     required this.voice,
     required this.updateService,
+    this.wearSync,
     required this.initialRoute,
   });
 
@@ -144,6 +160,7 @@ class PushupsApp extends StatelessWidget {
                 exportService: exportService,
                 voice: voice,
                 updateService: updateService,
+                wearSync: wearSync,
               ),
           '/workout': (context) => BlocProvider(
                 create: (_) => WorkoutBloc(db, activePlan.plan, progression,

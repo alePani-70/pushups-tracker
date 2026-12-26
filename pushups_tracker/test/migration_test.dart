@@ -263,7 +263,8 @@ void main() {
     final db = AppDatabase.withExecutor(NativeDatabase(dbFile));
     addTearDown(db.close);
 
-    expect(db.schemaVersion, 4);
+    // v3 upgrades run every later step too (v5 today).
+    expect(db.schemaVersion, greaterThanOrEqualTo(4));
 
     // Position, workout and both steps survived the upgrade.
     final state = await db.getActivePlanState();

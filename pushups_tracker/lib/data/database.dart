@@ -67,6 +67,10 @@ class ScheduledSlots extends Table {
   IntColumn get resumeWorkoutId => integer().nullable()();
 }
 
+/// `client_uuid` is unique through an index rather than a column constraint:
+/// SQLite cannot `ADD COLUMN … UNIQUE`, and the index works the same for an
+/// upgraded and a freshly created database (NULLs never collide).
+@TableIndex(name: 'workouts_client_uuid', columns: {#clientUuid}, unique: true)
 class Workouts extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get scheduledSlotId => integer().references(ScheduledSlots, #id)();
@@ -78,6 +82,13 @@ class Workouts extends Table {
   DateTimeColumn get startedAt => dateTime().nullable()();
   DateTimeColumn get finishedAt => dateTime().nullable()();
   BoolColumn get repeatFlag => boolean().withDefault(const Constant(false))();
+
+  /// Idempotency key of a workout recorded elsewhere (schema v5): the watch
+  /// `sessionId`. Null for phone sessions.
+  TextColumn get clientUuid => text().nullable()();
+
+  /// Where the session was performed (schema v5): `phone` | `wear`.
+  TextColumn get source => text().withDefault(const Constant('phone'))();
 }
 
 @TableIndex(name: 'workout_steps_workout', columns: {#workoutId})
@@ -225,8 +236,9 @@ class AppDatabase extends _$AppDatabase {
   /// `plan_states` (position per plan, moved off `users`), `plan_id` on
   /// slots/workouts/tests, `workout_sets` becomes `workout_steps` (+unit/pace).
   /// v4: `workout_steps.elapsed_sec` (time actually spent on a run segment).
+  /// v5: `workouts.client_uuid` (unique) + `workouts.source` (Konatus Watch).
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -273,6 +285,13 @@ class AppDatabase extends _$AppDatabase {
             // current definition (elapsed_sec included): only a v3 table
             // lacks the column.
             if (from >= 3) await m.addColumn(workoutSteps, workoutSteps.elapsedSec);
+          }
+          if (from < 5) {
+            // `workouts` is never recreated by the earlier steps (v3 only adds
+            // plan_id), so every older version lacks both columns.
+            await m.addColumn(workouts, workouts.clientUuid);
+            await m.addColumn(workouts, workouts.source);
+            await m.createIndex(workoutsClientUuid);
           }
         },
         beforeOpen: (details) async {
@@ -397,6 +416,11 @@ class AppDatabase extends _$AppDatabase {
   // -------------------------------------------------------------- Workouts
 
   Future<int> insertWorkout(WorkoutsCompanion workout) => into(workouts).insert(workout);
+
+  /// The workout recorded with idempotency key [clientUuid] (schema v5).
+  Future<Workout?> getWorkoutByClientUuid(String clientUuid) {
+    return (select(workouts)..where((w) => w.clientUuid.equals(clientUuid))).getSingleOrNull();
+  }
 
   Future<Workout?> getWorkout(int id) {
     return (select(workouts)..where((w) => w.id.equals(id))).getSingleOrNull();

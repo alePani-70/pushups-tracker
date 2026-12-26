@@ -9,6 +9,7 @@ import '../../../services/app_settings.dart';
 import '../../../services/notification_service.dart';
 import '../../../services/progression_service.dart';
 import '../../../services/session_store.dart';
+import '../../../services/workout_recorder.dart';
 
 part 'workout_event.dart';
 part 'workout_state_bloc.dart';
@@ -37,10 +38,10 @@ part 'workout_state_bloc.dart';
 class WorkoutBloc extends Bloc<WorkoutEvent, WorkoutBlocState> {
   final AppDatabase _db;
   final Plan _plan;
-  final ProgressionService _progression;
   final SessionStore _sessions;
   final NotificationService _notifications;
   final AppSettings _settings;
+  final WorkoutRecorder _recorder;
   final DateTime Function() _now;
   Timer? _restTimer;
   Timer? _segmentTimer;
@@ -49,12 +50,13 @@ class WorkoutBloc extends Bloc<WorkoutEvent, WorkoutBlocState> {
   WorkoutBloc(
     this._db,
     this._plan,
-    this._progression,
+    ProgressionService progression,
     this._sessions,
     this._notifications,
     this._settings, {
     DateTime Function()? clock,
   })  : _now = clock ?? DateTime.now,
+        _recorder = WorkoutRecorder(_db, progression),
         super(const WorkoutBlocState()) {
     on<WorkoutStarted>(_onStarted);
     on<WorkoutRestored>(_onRestored);
@@ -663,78 +665,17 @@ class WorkoutBloc extends Bloc<WorkoutEvent, WorkoutBlocState> {
     emit(state.copyWith(status: WorkoutBlocStatus.saving));
 
     final isComplete = ws.status == WorkoutStatus.complete;
-    final now = _now();
-    final workoutStatus = isComplete ? 'completed' : 'incomplete';
-    int? slotId = state.slotId;
 
     try {
-      await _db.transaction(() async {
-        // Ad-hoc workout (no slot): create one so history stays relational.
-        slotId ??= await _db.insertSlot(ScheduledSlotsCompanion(
-          planId: Value(_plan.id),
-          dueAt: Value(now),
-          week: Value(ws.week),
-          day: Value(ws.day),
-          kind: const Value('workout'),
-          status: const Value('pending'),
-        ));
-
-        if (ws.workoutId != null) {
-          await _db.updateWorkoutStatus(ws.workoutId!, workoutStatus, finishedAt: now);
-          for (final set in ws.sets) {
-            if (set.dbId != null) {
-              await _db.updateStepResult(set.dbId!,
-                  performed: set.performed, restExtendedSec: set.restExtendedSec, elapsedSec: set.elapsedSec);
-            } else {
-              await _db.insertStep(_stepCompanion(ws.workoutId!, set));
-            }
-          }
-        } else {
-          final workoutId = await _db.insertWorkout(WorkoutsCompanion(
-            scheduledSlotId: Value(slotId!),
-            planId: Value(_plan.id),
-            week: Value(ws.week),
-            day: Value(ws.day),
-            column: Value(ws.column),
-            status: Value(workoutStatus),
-            startedAt: Value(ws.startedAt ?? now),
-            finishedAt: Value(now),
-          ));
-          for (final set in ws.sets) {
-            await _db.insertStep(_stepCompanion(workoutId, set));
-          }
-        }
-      });
-
-      await _sessions.clear();
-
-      String? message;
-      if (isComplete) {
-        await _db.updateSlotStatus(slotId!, 'done');
-        if (event.repeat) {
-          await _progression.repeatWorkout(week: ws.week, day: ws.day);
-          message = 'Saved. Week ${ws.week} · Day ${ws.day + 1} will repeat at your next workout slot.';
-        } else {
-          final route = await _progression.onWorkoutCompleted(
-            week: ws.week,
-            day: ws.day,
-            column: ws.column,
-          );
-          message = route.message;
-        }
-      } else if (event.repeat) {
-        // Redo from scratch: the partial session stays in history (abandoned),
-        // and the same workout is scheduled fresh for the next slot.
-        await _db.updateSlotStatus(slotId!, 'rescheduled');
-        await _progression.repeatWorkout(week: ws.week, day: ws.day);
-        message = 'Saved as incomplete. Week ${ws.week} · Day ${ws.day + 1} will start fresh at your next workout slot.';
-      } else {
-        await _progression.onWorkoutIncomplete(slotId: slotId!);
-        final stepNoun = ws.isRunSession ? 'segment' : 'set';
-        message = 'Saved. Resume from $stepNoun ${ws.completedSets + 1} at your next workout slot.';
-      }
-
-      emit(state.copyWith(status: WorkoutBlocStatus.saved, message: message));
+      final recorded = await _recorder.recordSession(
+        plan: _plan,
+        workout: ws,
+        slotId: state.slotId,
+        repeat: event.repeat,
+        now: _now(),
+        onPersisted: _sessions.clear,
+      );
+      emit(state.copyWith(status: WorkoutBlocStatus.saved, message: recorded.message));
     } catch (e) {
       emit(state.copyWith(
         status: isComplete ? WorkoutBlocStatus.complete : WorkoutBlocStatus.active,
@@ -742,18 +683,6 @@ class WorkoutBloc extends Bloc<WorkoutEvent, WorkoutBlocState> {
       ));
     }
   }
-
-  WorkoutStepsCompanion _stepCompanion(int workoutId, SetState set) => WorkoutStepsCompanion(
-        workoutId: Value(workoutId),
-        stepIndex: Value(set.index),
-        unit: Value(set.unit),
-        pace: Value(set.pace),
-        prescribed: Value(set.prescribed),
-        isPlus: Value(set.isPlus),
-        performed: Value(set.performed),
-        restExtendedSec: Value(set.restExtendedSec),
-        elapsedSec: Value(set.elapsedSec),
-      );
 
   Future<void> _onDiscarded(WorkoutDiscarded event, Emitter<WorkoutBlocState> emit) async {
     _restTimer?.cancel();

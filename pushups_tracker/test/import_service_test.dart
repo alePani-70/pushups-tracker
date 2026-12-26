@@ -257,7 +257,7 @@ void main() {
 
       final contents = ImportService(target).inspect(backup);
       expect(contents.exportedAt, DateTime(2026, 12, 19, 10, 30));
-      expect(contents.schemaVersion, 4);
+      expect(contents.schemaVersion, db.schemaVersion);
       expect(contents.users, 1);
       expect(contents.planStates, 3);
       expect(contents.pendingSlots, 1);
@@ -289,7 +289,7 @@ void main() {
 
     test('rejects a backup from a newer schema without touching current data', () async {
       await seedOtherData(db);
-      final doc = {'app': 'pushups_tracker', 'schemaVersion': 5, 'tables': <String, dynamic>{}};
+      final doc = {'app': 'pushups_tracker', 'schemaVersion': db.schemaVersion + 1, 'tables': <String, dynamic>{}};
       await expectLater(
         ImportService(db).importJson(jsonEncode(doc)),
         throwsA(isA<BackupFormatException>()

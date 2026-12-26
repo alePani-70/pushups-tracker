@@ -5,6 +5,8 @@
 > Baseline del teléfono: Konatus 1.1.5 (`028764d`), Drift `schemaVersion => 4`, release firmado con `~/.android/debug.keystore` (SHA-256 `98:77:DB:FC:…:1B:1B:7B`).
 > Alcance v1: workouts de intervalos de running (`couch_to_5k`), un workout a la vez en el reloj, voz de Dalia por Bluetooth, Repeat = tramo anterior, Cancel en Pause con Start over / Not today.
 
+> **Estado 2026-12-26 — F1, F2 y F3 implementadas.** F1+F2 commiteadas en `6f4b022` (reloj: `:core` 97 tests JVM, APKs debug+release). **F3 (puente del teléfono + sync) terminada en el working tree, sin commitear**, sobre el teléfono v1.1.7 (`21478c1`) y Drift `schemaVersion => 5`: `flutter analyze` 0 issues, **211/211 tests** (eran 191), `flutter build apk --debug` OK, `wear :core:test` sigue verde, los 4 tests protegidos del refactor (`workout_bloc_test`, `run_mode_test`, `repeat_workout_test`, `progression_service_test`) sin tocar. Archivos nuevos del teléfono: `lib/services/{workout_recorder,wear_protocol,wear_sync_service}.dart`, `android/app/src/main/kotlin/com/apanizza/pushups_tracker/wear/*.kt`, `res/values/wear.xml`, `test/{wear_sync,migration_v5}_test.dart`. Falta commitear F3 y todo F4 (prueba en reloj real, campo, release) — F4 necesita el Galaxy Watch.
+
 ---
 
 ## Resumen de fases

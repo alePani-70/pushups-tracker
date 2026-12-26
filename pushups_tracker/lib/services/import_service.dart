@@ -317,6 +317,9 @@ class ImportService {
       startedAt: Value(_optDate(r, 'startedAt', where)),
       finishedAt: Value(_optDate(r, 'finishedAt', where)),
       repeatFlag: Value(_bool(r, 'repeatFlag', where)),
+      // Schema v5 (Konatus Watch); absent in older backups.
+      clientUuid: Value(_optString(r, 'clientUuid', where)),
+      source: Value(_optString(r, 'source', where) ?? 'phone'),
     );
   }
 

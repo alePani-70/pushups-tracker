@@ -7,6 +7,18 @@ import 'package:just_audio/just_audio.dart';
 
 import 'voice_log.dart';
 
+/// Key of a step's clip in `assets/voice/manifest.json`:
+/// `planId|week|day|column|stepIndex`, with the 0-based [day] and column 0 on
+/// column-less plans. The Konatus Watch payload uses the same keys.
+String voiceClipKey({
+  required String planId,
+  required int week,
+  required int day,
+  required int? column,
+  required int stepIndex,
+}) =>
+    '$planId|$week|$day|${column ?? 0}|$stepIndex';
+
 /// Speaks the workout's segment cues.
 ///
 /// The announcements are not synthesized at runtime: the chosen coach voice is
@@ -166,7 +178,7 @@ class BundledVoiceCoach implements VoiceCoach {
   }
 
   String _key(String planId, int week, int day, int? column, int stepIndex) =>
-      '$planId|$week|$day|${column ?? 0}|$stepIndex';
+      voiceClipKey(planId: planId, week: week, day: day, column: column, stepIndex: stepIndex);
 
   @override
   Future<void> announceStep({

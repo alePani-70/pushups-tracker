@@ -46,6 +46,32 @@
             </intent-filter>
         </receiver>
 
+        <!-- Konatus Watch: receives workout results and sync requests from the
+             watch even when the app is closed (writes an inbox, never starts
+             Flutter). Same applicationId + signature as the watch app. -->
+        <service
+            android:name=".wear.KonatusWearListenerService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/konatus/v1/result/"
+                    android:scheme="wear" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:path="/konatus/v1/sync-request"
+                    android:scheme="wear" />
+                <data
+                    android:host="*"
+                    android:path="/konatus/v1/ping"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
+
         <!-- flutter_local_notifications: delivers scheduled reminders (workout
              slots and the rest-timer alert) and re-registers them after
              reboot / app update. -->

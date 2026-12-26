@@ -16,6 +16,8 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../services/voice_coach.dart';
 import '../../services/voice_log.dart';
+import '../../services/wear_protocol.dart';
+import '../../services/wear_sync_service.dart';
 import '../plan_picker/plan_picker_screen.dart';
 import '../program/program_screen.dart';
 import '../schedule/schedule_screen.dart';
@@ -39,6 +41,9 @@ class SettingsScreen extends StatefulWidget {
   final VoiceCoach? voice;
   final UpdateService? updateService;
 
+  /// Konatus Watch status (About section); hidden when unavailable (iOS).
+  final WearSyncService? wearSync;
+
   const SettingsScreen({
     super.key,
     required this.db,
@@ -53,6 +58,7 @@ class SettingsScreen extends StatefulWidget {
     required this.notifications,
     this.voice,
     this.updateService,
+    this.wearSync,
   });
 
   @override
@@ -64,12 +70,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
   PlanState? _planState;
   bool _busy = false;
   String? _version;
+  WearStatus? _wear;
 
   @override
   void initState() {
     super.initState();
     _loadUser();
     _loadVersion();
+    _loadWear();
+  }
+
+  Future<void> _loadWear() async {
+    final sync = widget.wearSync;
+    if (sync == null || !sync.available) return;
+    final status = await sync.status();
+    if (mounted) setState(() => _wear = status);
+  }
+
+  /// Tapping the watch tile re-syncs (drain + publish) and refreshes it.
+  Future<void> _syncWatch() async {
+    final sync = widget.wearSync;
+    if (sync == null) return;
+    await sync.sync();
+    await _loadWear();
   }
 
   Future<void> _loadVersion() async {
@@ -344,6 +367,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 subtitle:
                     Text(_version == null ? 'Version —' : 'Version $_version'),
               ),
+              if (_wear?.available ?? false)
+                ListTile(
+                  key: const ValueKey('settings-watch-status'),
+                  leading: const Icon(Icons.watch_outlined),
+                  title: const Text('Konatus Watch'),
+                  subtitle: Text(watchStatusLine(_wear!)),
+                  trailing: const Icon(Icons.sync),
+                  onTap: _syncWatch,
+                ),
               ListTile(
                 key: const ValueKey('settings-check-updates'),
                 leading: const Icon(Icons.system_update_alt),
@@ -750,3 +782,33 @@ class _SectionHeader extends StatelessWidget {
     );
   }
 }
+
+/// One-line watch status for Settings → About, e.g.
+/// "Connected · Sent: Week 3 · Day 1 · Last result: applied".
+String watchStatusLine(WearStatus s) {
+  final parts = <String>[
+    switch (s.watchConnected) {
+      true => s.watchName == null ? 'Connected' : 'Connected to ${s.watchName}',
+      false => 'Not connected',
+      null => 'Status unknown',
+    },
+    switch (s.lastKind) {
+      WearProtocol.kindInterval => 'Sent: ${s.lastSubtitle ?? 'workout'}',
+      WearProtocol.kindGate => 'Sent: continue on phone',
+      WearProtocol.kindNone => 'Sent: no workout',
+      _ => 'Nothing sent yet',
+    },
+    if (s.pendingResults > 0) '${s.pendingResults} result${s.pendingResults == 1 ? '' : 's'} waiting',
+    if (s.recent.isNotEmpty) 'Last result: ${_outcomeLabel(s.recent.last.outcome)}',
+  ];
+  return parts.join(' · ');
+}
+
+String _outcomeLabel(String outcome) => switch (outcome) {
+      'received' => 'received',
+      'applied' => 'applied',
+      'duplicate' => 'already saved',
+      'recorded_only' => 'saved to history only',
+      'rejected' => 'rejected',
+      _ => outcome,
+    };

@@ -1655,6 +1655,19 @@ class $WorkoutsTable extends Workouts with TableInfo<$WorkoutsTable, Workout> {
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('CHECK ("repeat_flag" IN (0, 1))'),
       defaultValue: const Constant(false));
+  static const VerificationMeta _clientUuidMeta =
+      const VerificationMeta('clientUuid');
+  @override
+  late final GeneratedColumn<String> clientUuid = GeneratedColumn<String>(
+      'client_uuid', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+      'source', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('phone'));
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -1666,7 +1679,9 @@ class $WorkoutsTable extends Workouts with TableInfo<$WorkoutsTable, Workout> {
         status,
         startedAt,
         finishedAt,
-        repeatFlag
+        repeatFlag,
+        clientUuid,
+        source
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1731,6 +1746,16 @@ class $WorkoutsTable extends Workouts with TableInfo<$WorkoutsTable, Workout> {
           repeatFlag.isAcceptableOrUnknown(
               data['repeat_flag']!, _repeatFlagMeta));
     }
+    if (data.containsKey('client_uuid')) {
+      context.handle(
+          _clientUuidMeta,
+          clientUuid.isAcceptableOrUnknown(
+              data['client_uuid']!, _clientUuidMeta));
+    }
+    if (data.containsKey('source')) {
+      context.handle(_sourceMeta,
+          source.isAcceptableOrUnknown(data['source']!, _sourceMeta));
+    }
     return context;
   }
 
@@ -1760,6 +1785,10 @@ class $WorkoutsTable extends Workouts with TableInfo<$WorkoutsTable, Workout> {
           .read(DriftSqlType.dateTime, data['${effectivePrefix}finished_at']),
       repeatFlag: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}repeat_flag'])!,
+      clientUuid: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}client_uuid']),
+      source: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}source'])!,
     );
   }
 
@@ -1780,6 +1809,13 @@ class Workout extends DataClass implements Insertable<Workout> {
   final DateTime? startedAt;
   final DateTime? finishedAt;
   final bool repeatFlag;
+
+  /// Idempotency key of a workout recorded elsewhere (schema v5): the watch
+  /// `sessionId`. Null for phone sessions.
+  final String? clientUuid;
+
+  /// Where the session was performed (schema v5): `phone` | `wear`.
+  final String source;
   const Workout(
       {required this.id,
       required this.scheduledSlotId,
@@ -1790,7 +1826,9 @@ class Workout extends DataClass implements Insertable<Workout> {
       required this.status,
       this.startedAt,
       this.finishedAt,
-      required this.repeatFlag});
+      required this.repeatFlag,
+      this.clientUuid,
+      required this.source});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -1808,6 +1846,10 @@ class Workout extends DataClass implements Insertable<Workout> {
       map['finished_at'] = Variable<DateTime>(finishedAt);
     }
     map['repeat_flag'] = Variable<bool>(repeatFlag);
+    if (!nullToAbsent || clientUuid != null) {
+      map['client_uuid'] = Variable<String>(clientUuid);
+    }
+    map['source'] = Variable<String>(source);
     return map;
   }
 
@@ -1827,6 +1869,10 @@ class Workout extends DataClass implements Insertable<Workout> {
           ? const Value.absent()
           : Value(finishedAt),
       repeatFlag: Value(repeatFlag),
+      clientUuid: clientUuid == null && nullToAbsent
+          ? const Value.absent()
+          : Value(clientUuid),
+      source: Value(source),
     );
   }
 
@@ -1844,6 +1890,8 @@ class Workout extends DataClass implements Insertable<Workout> {
       startedAt: serializer.fromJson<DateTime?>(json['startedAt']),
       finishedAt: serializer.fromJson<DateTime?>(json['finishedAt']),
       repeatFlag: serializer.fromJson<bool>(json['repeatFlag']),
+      clientUuid: serializer.fromJson<String?>(json['clientUuid']),
+      source: serializer.fromJson<String>(json['source']),
     );
   }
   @override
@@ -1860,6 +1908,8 @@ class Workout extends DataClass implements Insertable<Workout> {
       'startedAt': serializer.toJson<DateTime?>(startedAt),
       'finishedAt': serializer.toJson<DateTime?>(finishedAt),
       'repeatFlag': serializer.toJson<bool>(repeatFlag),
+      'clientUuid': serializer.toJson<String?>(clientUuid),
+      'source': serializer.toJson<String>(source),
     };
   }
 
@@ -1873,7 +1923,9 @@ class Workout extends DataClass implements Insertable<Workout> {
           String? status,
           Value<DateTime?> startedAt = const Value.absent(),
           Value<DateTime?> finishedAt = const Value.absent(),
-          bool? repeatFlag}) =>
+          bool? repeatFlag,
+          Value<String?> clientUuid = const Value.absent(),
+          String? source}) =>
       Workout(
         id: id ?? this.id,
         scheduledSlotId: scheduledSlotId ?? this.scheduledSlotId,
@@ -1885,6 +1937,8 @@ class Workout extends DataClass implements Insertable<Workout> {
         startedAt: startedAt.present ? startedAt.value : this.startedAt,
         finishedAt: finishedAt.present ? finishedAt.value : this.finishedAt,
         repeatFlag: repeatFlag ?? this.repeatFlag,
+        clientUuid: clientUuid.present ? clientUuid.value : this.clientUuid,
+        source: source ?? this.source,
       );
   Workout copyWithCompanion(WorkoutsCompanion data) {
     return Workout(
@@ -1902,6 +1956,9 @@ class Workout extends DataClass implements Insertable<Workout> {
           data.finishedAt.present ? data.finishedAt.value : this.finishedAt,
       repeatFlag:
           data.repeatFlag.present ? data.repeatFlag.value : this.repeatFlag,
+      clientUuid:
+          data.clientUuid.present ? data.clientUuid.value : this.clientUuid,
+      source: data.source.present ? data.source.value : this.source,
     );
   }
 
@@ -1917,14 +1974,16 @@ class Workout extends DataClass implements Insertable<Workout> {
           ..write('status: $status, ')
           ..write('startedAt: $startedAt, ')
           ..write('finishedAt: $finishedAt, ')
-          ..write('repeatFlag: $repeatFlag')
+          ..write('repeatFlag: $repeatFlag, ')
+          ..write('clientUuid: $clientUuid, ')
+          ..write('source: $source')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode => Object.hash(id, scheduledSlotId, planId, week, day,
-      column, status, startedAt, finishedAt, repeatFlag);
+      column, status, startedAt, finishedAt, repeatFlag, clientUuid, source);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1938,7 +1997,9 @@ class Workout extends DataClass implements Insertable<Workout> {
           other.status == this.status &&
           other.startedAt == this.startedAt &&
           other.finishedAt == this.finishedAt &&
-          other.repeatFlag == this.repeatFlag);
+          other.repeatFlag == this.repeatFlag &&
+          other.clientUuid == this.clientUuid &&
+          other.source == this.source);
 }
 
 class WorkoutsCompanion extends UpdateCompanion<Workout> {
@@ -1952,6 +2013,8 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
   final Value<DateTime?> startedAt;
   final Value<DateTime?> finishedAt;
   final Value<bool> repeatFlag;
+  final Value<String?> clientUuid;
+  final Value<String> source;
   const WorkoutsCompanion({
     this.id = const Value.absent(),
     this.scheduledSlotId = const Value.absent(),
@@ -1963,6 +2026,8 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
     this.startedAt = const Value.absent(),
     this.finishedAt = const Value.absent(),
     this.repeatFlag = const Value.absent(),
+    this.clientUuid = const Value.absent(),
+    this.source = const Value.absent(),
   });
   WorkoutsCompanion.insert({
     this.id = const Value.absent(),
@@ -1975,6 +2040,8 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
     this.startedAt = const Value.absent(),
     this.finishedAt = const Value.absent(),
     this.repeatFlag = const Value.absent(),
+    this.clientUuid = const Value.absent(),
+    this.source = const Value.absent(),
   })  : scheduledSlotId = Value(scheduledSlotId),
         week = Value(week),
         day = Value(day),
@@ -1990,6 +2057,8 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
     Expression<DateTime>? startedAt,
     Expression<DateTime>? finishedAt,
     Expression<bool>? repeatFlag,
+    Expression<String>? clientUuid,
+    Expression<String>? source,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2002,6 +2071,8 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
       if (startedAt != null) 'started_at': startedAt,
       if (finishedAt != null) 'finished_at': finishedAt,
       if (repeatFlag != null) 'repeat_flag': repeatFlag,
+      if (clientUuid != null) 'client_uuid': clientUuid,
+      if (source != null) 'source': source,
     });
   }
 
@@ -2015,7 +2086,9 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
       Value<String>? status,
       Value<DateTime?>? startedAt,
       Value<DateTime?>? finishedAt,
-      Value<bool>? repeatFlag}) {
+      Value<bool>? repeatFlag,
+      Value<String?>? clientUuid,
+      Value<String>? source}) {
     return WorkoutsCompanion(
       id: id ?? this.id,
       scheduledSlotId: scheduledSlotId ?? this.scheduledSlotId,
@@ -2027,6 +2100,8 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
       startedAt: startedAt ?? this.startedAt,
       finishedAt: finishedAt ?? this.finishedAt,
       repeatFlag: repeatFlag ?? this.repeatFlag,
+      clientUuid: clientUuid ?? this.clientUuid,
+      source: source ?? this.source,
     );
   }
 
@@ -2063,6 +2138,12 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
     if (repeatFlag.present) {
       map['repeat_flag'] = Variable<bool>(repeatFlag.value);
     }
+    if (clientUuid.present) {
+      map['client_uuid'] = Variable<String>(clientUuid.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
     return map;
   }
 
@@ -2078,7 +2159,9 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
           ..write('status: $status, ')
           ..write('startedAt: $startedAt, ')
           ..write('finishedAt: $finishedAt, ')
-          ..write('repeatFlag: $repeatFlag')
+          ..write('repeatFlag: $repeatFlag, ')
+          ..write('clientUuid: $clientUuid, ')
+          ..write('source: $source')
           ..write(')'))
         .toString();
   }
@@ -2986,6 +3069,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $TestsTable tests = $TestsTable(this);
   late final Index scheduledSlotsStatusDue = Index('scheduled_slots_status_due',
       'CREATE INDEX scheduled_slots_status_due ON scheduled_slots (status, due_at)');
+  late final Index workoutsClientUuid = Index('workouts_client_uuid',
+      'CREATE UNIQUE INDEX workouts_client_uuid ON workouts (client_uuid)');
   late final Index workoutStepsWorkout = Index('workout_steps_workout',
       'CREATE INDEX workout_steps_workout ON workout_steps (workout_id)');
   @override
@@ -3000,6 +3085,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         workoutSteps,
         tests,
         scheduledSlotsStatusDue,
+        workoutsClientUuid,
         workoutStepsWorkout
       ];
 }
@@ -3918,6 +4004,8 @@ typedef $$WorkoutsTableCreateCompanionBuilder = WorkoutsCompanion Function({
   Value<DateTime?> startedAt,
   Value<DateTime?> finishedAt,
   Value<bool> repeatFlag,
+  Value<String?> clientUuid,
+  Value<String> source,
 });
 typedef $$WorkoutsTableUpdateCompanionBuilder = WorkoutsCompanion Function({
   Value<int> id,
@@ -3930,6 +4018,8 @@ typedef $$WorkoutsTableUpdateCompanionBuilder = WorkoutsCompanion Function({
   Value<DateTime?> startedAt,
   Value<DateTime?> finishedAt,
   Value<bool> repeatFlag,
+  Value<String?> clientUuid,
+  Value<String> source,
 });
 
 final class $$WorkoutsTableReferences
@@ -4001,6 +4091,12 @@ class $$WorkoutsTableFilterComposer
 
   ColumnFilters<bool> get repeatFlag => $composableBuilder(
       column: $table.repeatFlag, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get clientUuid => $composableBuilder(
+      column: $table.clientUuid, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get source => $composableBuilder(
+      column: $table.source, builder: (column) => ColumnFilters(column));
 
   $$ScheduledSlotsTableFilterComposer get scheduledSlotId {
     final $$ScheduledSlotsTableFilterComposer composer = $composerBuilder(
@@ -4080,6 +4176,12 @@ class $$WorkoutsTableOrderingComposer
   ColumnOrderings<bool> get repeatFlag => $composableBuilder(
       column: $table.repeatFlag, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get clientUuid => $composableBuilder(
+      column: $table.clientUuid, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get source => $composableBuilder(
+      column: $table.source, builder: (column) => ColumnOrderings(column));
+
   $$ScheduledSlotsTableOrderingComposer get scheduledSlotId {
     final $$ScheduledSlotsTableOrderingComposer composer = $composerBuilder(
         composer: this,
@@ -4136,6 +4238,12 @@ class $$WorkoutsTableAnnotationComposer
 
   GeneratedColumn<bool> get repeatFlag => $composableBuilder(
       column: $table.repeatFlag, builder: (column) => column);
+
+  GeneratedColumn<String> get clientUuid => $composableBuilder(
+      column: $table.clientUuid, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
 
   $$ScheduledSlotsTableAnnotationComposer get scheduledSlotId {
     final $$ScheduledSlotsTableAnnotationComposer composer = $composerBuilder(
@@ -4212,6 +4320,8 @@ class $$WorkoutsTableTableManager extends RootTableManager<
             Value<DateTime?> startedAt = const Value.absent(),
             Value<DateTime?> finishedAt = const Value.absent(),
             Value<bool> repeatFlag = const Value.absent(),
+            Value<String?> clientUuid = const Value.absent(),
+            Value<String> source = const Value.absent(),
           }) =>
               WorkoutsCompanion(
             id: id,
@@ -4224,6 +4334,8 @@ class $$WorkoutsTableTableManager extends RootTableManager<
             startedAt: startedAt,
             finishedAt: finishedAt,
             repeatFlag: repeatFlag,
+            clientUuid: clientUuid,
+            source: source,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -4236,6 +4348,8 @@ class $$WorkoutsTableTableManager extends RootTableManager<
             Value<DateTime?> startedAt = const Value.absent(),
             Value<DateTime?> finishedAt = const Value.absent(),
             Value<bool> repeatFlag = const Value.absent(),
+            Value<String?> clientUuid = const Value.absent(),
+            Value<String> source = const Value.absent(),
           }) =>
               WorkoutsCompanion.insert(
             id: id,
@@ -4248,6 +4362,8 @@ class $$WorkoutsTableTableManager extends RootTableManager<
             startedAt: startedAt,
             finishedAt: finishedAt,
             repeatFlag: repeatFlag,
+            clientUuid: clientUuid,
+            source: source,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (

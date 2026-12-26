@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@array/android_wear_capabilities">
+    <!-- Advertised to Konatus Watch over the Data Layer (spec §5); the watch
+         sends /konatus/v1/sync-request to nodes with this capability. -->
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>konatus_phone_v1</item>
+    </string-array>
+</resources>

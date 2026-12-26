@@ -40,7 +40,11 @@ class RescheduleEngine {
   /// Hour of the evening reminder on the day before a slot.
   static const int dayBeforeHour = 20;
 
-  RescheduleEngine(this._db, this._notifications, this._planFor, {UnitSystem Function()? units})
+  /// Called after every [rebuildSchedule] (also the early returns), e.g. so
+  /// Konatus Watch gets the new next workout. Null (tests) = nothing.
+  void Function()? onRebuilt;
+
+  RescheduleEngine(this._db, this._notifications, this._planFor, {UnitSystem Function()? units, this.onRebuilt})
       : _units = units ?? (() => UnitSystem.metric);
 
   // ------------------------------------------------------------ helpers
@@ -110,6 +114,11 @@ class RescheduleEngine {
   /// [planId] targets a specific plan (needed right after it completes, when
   /// it is no longer the active row); default: the active plan.
   Future<void> rebuildSchedule({DateTime? from, SlotNote? note, String? planId}) async {
+    await _rebuild(from: from, note: note, planId: planId);
+    onRebuilt?.call();
+  }
+
+  Future<void> _rebuild({DateTime? from, SlotNote? note, String? planId}) async {
     final user = await _db.getUser();
     final state = planId != null ? await _db.getPlanState(planId) : await _db.getActivePlanState();
     if (user == null || state == null) return;

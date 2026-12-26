@@ -286,7 +286,7 @@ void main() {
       final workouts = tables['workouts']!;
       expect(workouts.first.keys.toList(), [
         'id', 'scheduledSlotId', 'week', 'day', 'column', 'status', 'startedAt', 'finishedAt', 'repeatFlag',
-        'planId', 'planName',
+        'clientUuid', 'source', 'planId', 'planName', // schema v5 columns after the legacy ones
       ]);
       expect(workouts.map((w) => (w['planId'], w['planName'])).toSet(), {
         (pushups, repo.plan(pushups).name),

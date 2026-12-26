@@ -10,6 +10,7 @@ import '../../services/reschedule_engine.dart';
 import '../../services/session_store.dart';
 import '../../services/update_service.dart';
 import '../../services/voice_coach.dart';
+import '../../services/wear_sync_service.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../progress/progress_screen.dart';
 import '../schedule/schedule_screen.dart';
@@ -32,6 +33,10 @@ class HomeShell extends StatefulWidget {
   final VoiceCoach? voice;
   final UpdateService? updateService;
 
+  /// Konatus Watch sync: reloads the tabs after a watch result was applied
+  /// and shows its notice (e.g. saved to history only).
+  final WearSyncService? wearSync;
+
   const HomeShell({
     super.key,
     required this.db,
@@ -46,6 +51,7 @@ class HomeShell extends StatefulWidget {
     required this.exportService,
     this.voice,
     this.updateService,
+    this.wearSync,
   });
 
   @override
@@ -57,9 +63,28 @@ class _HomeShellState extends State<HomeShell> {
   final ValueNotifier<int> _refresh = ValueNotifier<int>(0);
 
   @override
+  void initState() {
+    super.initState();
+    widget.wearSync?.changes.addListener(_onWatchSynced);
+    // A launch-time sync may have finished before this screen existed.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.wearSync?.notice.value != null) _onWatchSynced();
+    });
+  }
+
+  @override
   void dispose() {
+    widget.wearSync?.changes.removeListener(_onWatchSynced);
     _refresh.dispose();
     super.dispose();
+  }
+
+  void _onWatchSynced() {
+    _refresh.value++;
+    final notice = widget.wearSync?.notice.value;
+    if (notice == null || !mounted) return;
+    widget.wearSync!.notice.value = null;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(notice)));
   }
 
   void _select(int index) {
@@ -85,6 +110,7 @@ class _HomeShellState extends State<HomeShell> {
           notifications: widget.notifications,
           voice: widget.voice,
           updateService: widget.updateService,
+          wearSync: widget.wearSync,
         ),
       ),
     );
