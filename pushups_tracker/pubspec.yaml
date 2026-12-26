@@ -1,7 +1,7 @@
 name: pushups_tracker
 description: A tracker for the One Hundred Pushups program
 publish_to: 'none'
-version: 1.1.6+8
+version: 1.1.7+9
 
 environment:
   sdk: '>=3.2.0 <4.0.0'
@@ -40,6 +40,7 @@ dependencies:
   ota_update: ^7.1.0
   package_info_plus: ^9.0.1
   audio_session: ^0.2.4
+  file_selector: ^1.1.0
 
 dev_dependencies:
   flutter_test:
@@ -48,6 +49,7 @@ dev_dependencies:
   drift_dev: ^2.35.1
   build_runner: ^2.16.2
   sqlite3: ^3.0.0
+  file_selector_platform_interface: ^2.7.0
 
 flutter:
   uses-material-design: true

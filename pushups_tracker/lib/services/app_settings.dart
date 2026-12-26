@@ -126,4 +126,43 @@ class AppSettings extends ChangeNotifier {
     _units = UnitSystem.metric;
     notifyListeners();
   }
+
+  // ------------------------------------------------------- JSON backup
+
+  /// Snapshot of every preference for the JSON backup (`settings` section).
+  Map<String, Object?> toBackupJson() => {
+        'haptics': _haptics,
+        'sound': _sound,
+        'keepAwake': _keepAwake,
+        'timerAlerts': _timerAlerts,
+        'voiceAnnouncements': _voiceAnnouncements,
+        'units': _units.name,
+        'theme': _theme.name,
+      };
+
+  /// Restores the preferences found in a backup's `settings` section. Keys
+  /// that are missing or have an unknown value keep their current value, so
+  /// older backups (no `settings` section) leave the phone untouched.
+  Future<void> applyBackupJson(Map<String, Object?> json) async {
+    bool keepBool(String key, bool current) => json[key] is bool ? json[key] as bool : current;
+
+    _haptics = keepBool('haptics', _haptics);
+    _sound = keepBool('sound', _sound);
+    _keepAwake = keepBool('keepAwake', _keepAwake);
+    _timerAlerts = keepBool('timerAlerts', _timerAlerts);
+    _voiceAnnouncements = keepBool('voiceAnnouncements', _voiceAnnouncements);
+    if (json['units'] is String) _units = UnitSystem.parse(json['units'] as String);
+    if (json['theme'] is String) _theme = _parseTheme(json['theme'] as String);
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kHaptics, _haptics);
+    await prefs.setBool(_kSound, _sound);
+    await prefs.setBool(_kKeepAwake, _keepAwake);
+    await prefs.setBool(_kTimerAlerts, _timerAlerts);
+    await prefs.setBool(_kVoice, _voiceAnnouncements);
+    await prefs.setString(_kUnits, _units.name);
+    await prefs.setString(_kTheme, _theme.name);
+    if (prefs.containsKey(legacyRestEndAlertKey)) await prefs.remove(legacyRestEndAlertKey);
+    notifyListeners();
+  }
 }

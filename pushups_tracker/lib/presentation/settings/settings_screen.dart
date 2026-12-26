@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:file_selector/file_selector.dart';
 import '../../data/database.dart';
 import '../../data/plan.dart';
 import '../../domain/models/units.dart';
 import '../../services/app_settings.dart';
 import '../../services/export_service.dart';
+import '../../services/import_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/plan_activation_service.dart';
 import '../../services/progression_service.dart';
@@ -299,6 +301,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const Divider(),
               const _SectionHeader('Data'),
               ListTile(
+                key: const ValueKey('settings-export-json'),
+                leading: const Icon(Icons.file_download_outlined),
+                title: const Text('Export backup (JSON)'),
+                subtitle: const Text(
+                    'Profile, settings and progress in every program — one file'),
+                enabled: !_busy,
+                onTap: _exportJson,
+              ),
+              ListTile(
+                key: const ValueKey('settings-import-json'),
+                leading: const Icon(Icons.file_upload_outlined),
+                title: const Text('Import backup (JSON)'),
+                subtitle: const Text(
+                    'Restores a Konatus backup, replacing all data on this phone'),
+                enabled: !_busy,
+                onTap: _importJson,
+              ),
+              ListTile(
                 leading: const Icon(Icons.ios_share),
                 title: const Text('Export data'),
                 subtitle: const Text(
@@ -538,6 +558,112 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }, null);
   }
 
+  Future<void> _exportJson() async {
+    await _run(() async {
+      await widget.exportService.shareJsonBackup();
+      return 'Backup ready — save or share the JSON file';
+    }, null);
+  }
+
+  /// Picks a Konatus backup JSON, shows what it contains, then replaces all
+  /// local data with it and jumps to a fresh home (so every screen reloads).
+  Future<void> _importJson() async {
+    if (_busy) return;
+    final messenger = ScaffoldMessenger.of(context);
+
+    XFile? file;
+    try {
+      file = await openFile(acceptedTypeGroups: const [_backupTypeGroup]);
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Could not open the file picker: $e')));
+      return;
+    }
+    if (file == null || !mounted) return;
+
+    final service = ImportService(widget.db, settings: widget.settings);
+    final String source;
+    final BackupContents contents;
+    try {
+      source = await file.readAsString();
+      contents = service.inspect(source);
+    } on BackupFormatException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      return;
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Could not read the backup: $e')));
+      return;
+    }
+    if (!mounted) return;
+
+    final date = contents.exportedAt;
+    final exported = date == null
+        ? ''
+        : 'Backup from ${date.year}-${date.month.toString().padLeft(2, '0')}-'
+            '${date.day.toString().padLeft(2, '0')}.\n';
+    final programs = contents.planIds.map(_backupPlanName).join(', ');
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Import backup?'),
+        content: Text(
+          '$exported'
+          'It contains: ${contents.summaryLine}'
+          '${programs.isEmpty ? '' : ' · programs: $programs'}.\n\n'
+          'Importing REPLACES everything on this phone: profile, settings and '
+          'progress in every program. An unfinished workout is discarded. '
+          'Export a backup first if you are not sure.',
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('CANCEL')),
+          FilledButton(
+            style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(ctx).colorScheme.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('REPLACE MY DATA'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      final imported = await service.importJson(source);
+      await widget.sessionStore.clear();
+      await widget.activePlan.syncFrom(widget.db);
+      try {
+        await widget.rescheduleEngine.refreshNotifications();
+      } catch (_) {
+        // Reminders are best effort; the imported data is what matters.
+      }
+      if (!mounted) return;
+      setState(() => _busy = false);
+      final user = await widget.db.getUser();
+      if (!mounted) return;
+      messenger.showSnackBar(
+          SnackBar(content: Text('Backup imported: ${imported.summaryLine}')));
+      final route = (user?.onboardingComplete ?? false) ? '/dashboard' : '/onboarding';
+      Navigator.of(context).pushNamedAndRemoveUntil(route, (_) => false);
+    } on BackupFormatException catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      messenger.showSnackBar(SnackBar(content: Text('Import failed: $e')));
+    }
+  }
+
+  String _backupPlanName(String planId) {
+    for (final p in widget.activePlan.all) {
+      if (p.id == planId) return p.name;
+    }
+    return planId;
+  }
+
   Future<void> _resetProgram() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -597,6 +723,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 }
+
+/// Files offered by the import picker: only `.json` documents.
+const _backupTypeGroup = XTypeGroup(
+  label: 'Konatus backup (JSON)',
+  extensions: ['json'],
+  mimeTypes: ['application/json'],
+  uniformTypeIdentifiers: ['public.json'],
+);
 
 class _SectionHeader extends StatelessWidget {
   final String title;

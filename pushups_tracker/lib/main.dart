@@ -46,8 +46,8 @@ void main() async {
   final planActivation =
       PlanActivationService(db, activePlan.planFor, rescheduleEngine);
   final sessionStore = SessionStore();
-  final exportService =
-      ExportService(db, planName: (id) => planRepo.planOrNull(id)?.name);
+  final exportService = ExportService(db,
+      planName: (id) => planRepo.planOrNull(id)?.name, settings: settings);
 
   final voice = BundledVoiceCoach();
   await voice.init();

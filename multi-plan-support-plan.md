@@ -289,6 +289,18 @@ migration, export share sheet, Progress charts with real data).
    `initialTest` runs it on first launch too (`PlanStartScreen.finishRoute`),
    with an explicit "Skip test — start at Week 1, Column 1" action.
 
+8. ~~**JSON backup export / import**~~ — done (2026-12-26): Settings → Data →
+   **Export backup (JSON)** shares one `konatus_backup_<stamp>.json`
+   (`ExportService.shareJsonBackup`) and **Import backup (JSON)** restores it
+   (`ImportService`, `file_selector` picker, confirm dialog with a summary,
+   then a fresh home). The JSON now also carries a `settings` section
+   (`AppSettings.toBackupJson`); import replaces every table in one transaction,
+   validates the whole file first (JSON/app id/schema ≤ current/unique ids/FKs),
+   accepts pre-v3 backups (rows default to `pushups_100`, position rebuilt from
+   the legacy `users` columns), then clears the session snapshot, re-syncs
+   `ActivePlan`, refreshes reminders and applies the settings section if present.
+   Tests: `test/import_service_test.dart`, `test/import_ui_test.dart` (191 total).
+
 Each phase ships green (`flutter analyze`, `flutter test`, debug APK builds).
 Phases 1–3 are invisible to the user; 4 delivers multi-plan value; 5 delivers
 the 5K capability.
